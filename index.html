@@ -23,7 +23,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;border:0;border-radius:
 <main class="grid">
 <section class="panel">
 <h2>Моя музыкальная библиотека</h2>
-<div class="upload"><div class="glyph">⇧</div><b>Добавить аудиофайл</b><p>MP3, WAV, M4A или OGG. Файл обрабатывается локально в браузере.</p><input id="file" type="file" accept="audio/*" hidden><button class="primary" id="choose">Выбрать файл</button></div>
+<div class="upload"><div class="glyph">⇧</div><b>Добавить аудио или видео</b><p>Аудио: MP3, WAV, M4A, OGG. Видео: MP4, MOV, MKV, AVI, WEBM (до 100 МБ). Из видео сайт извлечёт звук.</p><input id="file" type="file" accept="audio/*,video/mp4,video/quicktime,video/x-matroska,video/x-msvideo,video/webm,video/3gpp" hidden><button class="primary" id="choose">Выбрать файл</button></div>
 <div id="track" class="track" style="display:none"><div class="cover">♫</div><div class="trackname"><b id="filename">Моя песня</b><small id="filesize">Аудиофайл</small></div><button class="play" id="toggle" aria-label="Воспроизвести">▶</button></div>
 <audio id="audio" class="audio" controls style="display:none"></audio>
 <div class="controls"><button class="secondary" id="analyze">✦ Подготовить песню</button><span class="pill" id="analysisState">Не подготовлена</span></div>
