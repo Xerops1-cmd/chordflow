@@ -3,7 +3,7 @@ ChordFlow API — FastAPI starter.
 Set OPENAI_API_KEY in the server environment. Never expose it to the browser.
 """
 import os
-from fastapi import FastAPI, UploadFile, File, HTTPException
+from fastapi import FastAPI, UploadFile, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from openai import OpenAI
@@ -24,9 +24,24 @@ def health():
     return {"ok": True, "service": "chordflow-api", "transcription_configured": bool(os.getenv("OPENAI_API_KEY"))}
 
 @app.post("/api/analyze")
-async def analyze(file: UploadFile = File(...)):
+async def analyze(request: Request):
     if not os.getenv("OPENAI_API_KEY"):
         raise HTTPException(503, "На сервере не настроен OPENAI_API_KEY.")
+
+    content_type = request.headers.get("content-type", "")
+    if "multipart/form-data" not in content_type.lower():
+        raise HTTPException(400, "Сайт отправил аудио не в формате multipart/form-data.")
+
+    try:
+        form = await request.form()
+    except Exception as exc:
+        raise HTTPException(400, "Не удалось прочитать форму загрузки аудио.") from exc
+
+    file = form.get("file")
+    if not isinstance(file, UploadFile):
+        received_fields = ", ".join(str(key) for key in form.keys()) or "нет полей"
+        raise HTTPException(400, f"Файл не получен. Поля формы: {received_fields}. Выбери аудиофайл заново.")
+
     filename = (file.filename or "audio.mp3").lower()
     ext = os.path.splitext(filename)[1]
     if ext not in ALLOWED_EXTENSIONS:
