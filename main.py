@@ -3,6 +3,10 @@ ChordFlow API — FastAPI starter.
 Set OPENAI_API_KEY in the server environment. Never expose it to the browser.
 """
 import os
+import subprocess
+import tempfile
+from pathlib import Path
+import imageio_ffmpeg
 from fastapi import FastAPI, HTTPException, Request
 from starlette.datastructures import UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -17,8 +21,10 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-MAX_BYTES = 25 * 1024 * 1024
-ALLOWED_EXTENSIONS = {".mp3", ".wav", ".m4a", ".ogg", ".flac", ".webm", ".mp4", ".mpeg", ".mpga"}
+MAX_AUDIO_BYTES = 25 * 1024 * 1024
+MAX_VIDEO_BYTES = 100 * 1024 * 1024
+AUDIO_EXTENSIONS = {".mp3", ".wav", ".m4a", ".ogg", ".flac", ".mpeg", ".mpga"}
+VIDEO_EXTENSIONS = {".mp4", ".mov", ".m4v", ".webm", ".mkv", ".avi", ".3gp"}
 
 @app.get("/api/health")
 def health():
@@ -52,29 +58,88 @@ async def analyze(request: Request):
         raise HTTPException(400, f"Файл не получен. Поля формы: {received_fields}. Выбери аудиофайл заново.")
 
     filename = (file.filename or "audio.mp3").lower()
-    ext = os.path.splitext(filename)[1]
-    if ext not in ALLOWED_EXTENSIONS:
-        raise HTTPException(415, "Неподдерживаемый формат аудио.")
-    data = await file.read(MAX_BYTES + 1)
-    if len(data) > MAX_BYTES:
-        raise HTTPException(413, "Файл больше 25 МБ. Уменьши размер или раздели аудио.")
+    ext = Path(filename).suffix
+    is_video = ext in VIDEO_EXTENSIONS
+    if ext not in AUDIO_EXTENSIONS and not is_video:
+        raise HTTPException(
+            415,
+            "Формат не поддерживается. Загрузи MP3/WAV/M4A/OGG или видео MP4/MOV/MKV/AVI/WEBM."
+        )
+
+    upload_limit = MAX_VIDEO_BYTES if is_video else MAX_AUDIO_BYTES
+    data = await file.read(upload_limit + 1)
+    if len(data) > upload_limit:
+        limit_mb = upload_limit // (1024 * 1024)
+        raise HTTPException(413, f"Файл больше {limit_mb} МБ.")
     if not data:
-        raise HTTPException(400, "Пустой аудиофайл.")
+        raise HTTPException(400, "Пустой файл.")
+
+    upload_name = filename
+    upload_mime = file.content_type or "application/octet-stream"
+
+    if is_video:
+        # Extract only the audio track; the video itself is never sent to the transcription API.
+        try:
+            with tempfile.TemporaryDirectory() as temp_dir:
+                source_path = os.path.join(temp_dir, "source" + ext)
+                audio_path = os.path.join(temp_dir, "extracted.mp3")
+                with open(source_path, "wb") as source_file:
+                    source_file.write(data)
+                ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+                completed = subprocess.run(
+                    [
+                        ffmpeg, "-nostdin", "-y", "-i", source_path,
+                        "-vn", "-t", "900", "-ac", "1", "-ar", "16000",
+                        "-b:a", "64k", "-f", "mp3", audio_path,
+                    ],
+                    capture_output=True,
+                    text=True,
+                    timeout=150,
+                )
+                if completed.returncode != 0 or not os.path.exists(audio_path):
+                    print("VIDEO_AUDIO_EXTRACTION_FAILED", completed.stderr[-1200:])
+                    raise HTTPException(
+                        422,
+                        "Не удалось извлечь звук из видео. Попробуй MP4 или MOV с аудиодорожкой."
+                    )
+                with open(audio_path, "rb") as audio_file:
+                    data = audio_file.read(MAX_AUDIO_BYTES + 1)
+                if not data:
+                    raise HTTPException(422, "В видео не найдена звуковая дорожка.")
+                if len(data) > MAX_AUDIO_BYTES:
+                    raise HTTPException(413, "Извлечённая аудиодорожка слишком большая.")
+            upload_name = "extracted-audio.mp3"
+            upload_mime = "audio/mpeg"
+        except subprocess.TimeoutExpired as exc:
+            raise HTTPException(422, "Видео слишком долго обрабатывается. Попробуй более короткий файл.") from exc
+        except HTTPException:
+            raise
+        except Exception as exc:
+            print("VIDEO_AUDIO_EXTRACTION_ERROR", type(exc).__name__)
+            raise HTTPException(422, "Не получилось обработать видеофайл.") from exc
+
     try:
         client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
-        # Current recommended file transcription model. The API key remains server-side.
         result = client.audio.transcriptions.create(
             model="gpt-transcribe",
-            file=(filename, data, file.content_type or "application/octet-stream"),
+            file=(upload_name, data, upload_mime),
         )
         return {
             "text": result.text,
             "model": "gpt-transcribe",
-            "note": "Текст распознан. Для точной синхронизации строк и аккордов нужны временные метки/выравнивание и подтверждённая аккордовая разметка."
+            "source_type": "video" if is_video else "audio",
+            "note": (
+                "Звук из видео обработан, текст песни распознан. Проверь разбивку на строки. "
+                "Аккорды пока нужно добавить или проверить отдельно: распознавание текста само по себе их не определяет."
+                if is_video else
+                "Текст распознан. Проверь разбивку на строки; аккорды нужно добавить или проверить отдельно."
+            )
         }
+    except HTTPException:
+        raise
     except Exception as exc:
-        # Avoid returning provider internals or secrets to the client.
-        raise HTTPException(502, "Не удалось выполнить распознавание аудио. Проверь настройки сервера и формат файла.") from exc
+        print("TRANSCRIPTION_FAILED", type(exc).__name__)
+        raise HTTPException(502, "Не удалось распознать речь или вокал. Проверь настройки сервера и повтори попытку.") from exc
 
 # Serve only the intended public assets from the repository root.
 # Do not mount the whole project directory: that could expose Python source and config files.
