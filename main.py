@@ -3,7 +3,8 @@ ChordFlow API — FastAPI starter.
 Set OPENAI_API_KEY in the server environment. Never expose it to the browser.
 """
 import os
-from fastapi import FastAPI, UploadFile, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request
+from starlette.datastructures import UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from openai import OpenAI
