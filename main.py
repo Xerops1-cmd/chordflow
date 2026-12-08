@@ -34,8 +34,16 @@ async def analyze(request: Request):
         raise HTTPException(400, "Сайт отправил аудио не в формате multipart/form-data.")
 
     try:
+        raw_body = await request.body()
+        print(
+            "UPLOAD_DIAGNOSTIC",
+            "content_type=", content_type,
+            "content_length=", request.headers.get("content-length", "missing"),
+            "body_bytes=", len(raw_body),
+        )
         form = await request.form()
     except Exception as exc:
+        print("UPLOAD_DIAGNOSTIC form_parse_error=", type(exc).__name__)
         raise HTTPException(400, "Не удалось прочитать форму загрузки аудио.") from exc
 
     file = form.get("file")
