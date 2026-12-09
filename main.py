@@ -11,7 +11,7 @@ from fastapi import FastAPI, HTTPException, Request
 from starlette.datastructures import UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
-from openai import OpenAI
+from openai import OpenAI, AuthenticationError, PermissionDeniedError, RateLimitError
 
 app = FastAPI(title="ChordFlow API")
 app.add_middleware(
@@ -137,6 +137,18 @@ async def analyze(request: Request):
         }
     except HTTPException:
         raise
+    except AuthenticationError as exc:
+        print("TRANSCRIPTION_FAILED AuthenticationError: OpenAI rejected the configured API key")
+        raise HTTPException(
+            502,
+            "OpenAI отклонил API-ключ. В Render в переменной OPENAI_API_KEY должен быть Secret Key из OpenAI (обычно начинается с sk-), а не Tracking ID (начинается с key_). Сам ключ никому не отправляй."
+        ) from exc
+    except PermissionDeniedError as exc:
+        print("TRANSCRIPTION_FAILED PermissionDeniedError")
+        raise HTTPException(502, "У API-ключа нет доступа к этому проекту или модели. Проверь проект и разрешения ключа OpenAI.") from exc
+    except RateLimitError as exc:
+        print("TRANSCRIPTION_FAILED RateLimitError")
+        raise HTTPException(502, "OpenAI отклонил запрос из-за лимита или отсутствия доступного бюджета API. Проверь Usage и Billing проекта.") from exc
     except Exception as exc:
         print("TRANSCRIPTION_FAILED", type(exc).__name__)
         raise HTTPException(502, "Не удалось распознать речь или вокал. Проверь настройки сервера и повтори попытку.") from exc
