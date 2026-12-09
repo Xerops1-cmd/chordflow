@@ -15,10 +15,11 @@ button,input,textarea{font:inherit}button{cursor:pointer;border:0;border-radius:
 .micdiag{margin-top:13px;padding:12px 13px;border:1px solid var(--line);border-radius:12px;background:#0d1827}.micdiaghead{display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:12px;color:var(--muted)}.meter{height:10px;border-radius:20px;background:#263951;overflow:hidden;margin:9px 0}.meter>span{display:block;width:0;height:100%;background:var(--mint);transition:width .12s}.micstats{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:12px}.micstats b{color:var(--text)}.library{margin-top:17px;padding-top:15px;border-top:1px solid var(--line)}.libraryhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:9px}.libraryhead h3{margin:0;font-size:16px}.songlist{display:grid;gap:8px}.songitem{display:flex;align-items:center;gap:9px;padding:10px;border:1px solid var(--line);border-radius:11px;background:#101d2e}.songmeta{flex:1;min-width:0}.songmeta b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.songmeta small{color:var(--muted);font-size:11px}.songactions{display:flex;gap:5px}.songactions button{padding:7px 9px;font-size:12px}.libraryempty{font-size:12px;color:var(--muted);padding:10px 0}.controls{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}.mic{background:#e5f4ff;color:#10243a}.mic.listening{background:#ffdfdf;color:#6b2020}.note{font-size:12px;color:var(--muted);margin-top:13px;line-height:1.5}.audio{width:100%;margin-top:14px;height:38px}.wide{grid-column:1/-1}.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.step{background:#101d2e;border:1px solid var(--line);border-radius:14px;padding:14px}.step b{display:block;margin:7px 0 3px}.step p{margin:0;color:var(--muted);font-size:13px}.step i{font-style:normal;color:var(--mint);font-size:19px}
 .row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.field{width:100%;background:#0d1827;color:var(--text);border:1px solid var(--line);border-radius:11px;padding:11px 12px;outline:none}.field:focus{border-color:var(--mint)}.fieldlabel{font-size:12px;color:var(--muted);display:block;margin:12px 0 6px}.textarea{min-height:110px;resize:vertical}.progress{height:6px;border-radius:9px;background:#263951;overflow:hidden;margin-top:10px}.progress>span{display:block;height:100%;width:0;background:var(--mint);transition:width .25s}.pill{font-size:11px;color:#c4d7ec;border:1px solid #405772;border-radius:30px;padding:4px 8px}.searchresult{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}.searchresult:last-child{border:0}.small{font-size:12px}.footer{color:#71869f;font-size:11px;margin-top:20px}
 @media(max-width:780px){.grid{grid-template-columns:1fr}.wide{grid-column:auto}.steps{grid-template-columns:1fr}.shell{padding:18px 13px 35px}.top{margin-bottom:27px}.hero h1{font-size:34px}}
-</style>
+.authpanel{margin:0 0 22px;padding:17px 19px;background:linear-gradient(160deg,#142238,#101b2c);border:1px solid var(--line);border-radius:18px}.authgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.authactions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.authstatus{font-size:12px;color:var(--muted);margin-top:9px}.authpanel h2{font-size:16px;margin:0 0 8px}@media(max-width:600px){.authgrid{grid-template-columns:1fr}}</style>
 </head>
 <body><div class="shell">
 <header class="top"><div class="brand"><div class="logo">♫</div>ChordFlow</div><span class="tag">AI GUITAR ASSISTANT</span></header>
+<section class="authpanel"><h2>Аккаунт ChordFlow</h2><div id="authSignedOut"><div class="authgrid"><input id="authEmail" class="field" type="email" autocomplete="email" placeholder="Электронная почта"><input id="authPassword" class="field" type="password" autocomplete="current-password" placeholder="Пароль (не менее 8 символов)"></div><div class="authactions"><button class="primary" id="authRegister">Создать аккаунт</button><button class="secondary" id="authLogin">Войти</button></div></div><div id="authSignedIn" style="display:none"><span id="authUser"></span> <button class="quiet" id="authLogout">Выйти</button></div><div class="authstatus" id="authStatus">Войди или зарегистрируйся, чтобы синхронизировать медиатеку между устройствами.</div></section>
 <section class="hero"><div class="eyebrow">Играйте, а не листайте</div><h1>Песня под рукой.<br>Аккорды под контролем.</h1><p>Загрузи аудио, добавь текст и аккорды, а во время игры следи за текущей строкой. Подключение AI-сервисов настраивается на сервере.</p></section>
 <main class="grid">
 <section class="panel">
@@ -51,11 +52,61 @@ button,input,textarea{font:inherit}button{cursor:pointer;border:0;border-radius:
 <div class="step"><i>03 · 🎙</i><b>Следование за исполнением</b><p>Аудио-анализ оценивает аккорды и сопоставляет исполнение с последовательностью песни, чтобы вести подсветку.</p></div>
 </div><p class="footer">Приватность: исходный файл не загружается на сервер в этом демо. Не публикуй API-ключи в браузерном коде. Для коммерческого использования текстов и табулатур нужны соответствующие права или лицензии.</p></section>
 </main></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+const SUPABASE_URL="https://vwofkapqbimkupscjdta.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY="sb_publishable_9bj1EiWIODdHKtX_kHM6Cg_nbRm8bvH";
+const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 const $=id=>document.getElementById(id), file=$('file'), audio=$('audio');let objectUrl=null,stream=null,auto=true,lines=[],active=0,activeChord=0,raf=null,audioCtx=null,analyser=null,micSource=null,detectorTimer=null,chordHistory=[],lastAdvanceAt=0,lastStableChord='',activeLibraryId=null;
 const LIBRARY_KEY='chordflow-library-v1';
 function readLibrary(){try{const data=JSON.parse(localStorage.getItem(LIBRARY_KEY)||'[]');return Array.isArray(data)?data:[];}catch(e){return [];}}
 function writeLibrary(items){localStorage.setItem(LIBRARY_KEY,JSON.stringify(items));}
+let currentUser=null,cloudBusy=false;
+function setAuthStatus(message){$('authStatus').textContent=message;}
+function showAuth(user){
+ currentUser=user||null;
+ $('authSignedOut').style.display=currentUser?'none':'block';
+ $('authSignedIn').style.display=currentUser?'block':'none';
+ $('authUser').textContent=currentUser?'Вошли как '+currentUser.email:'';
+}
+async function cloudSaveSong(song){
+ if(!currentUser)return;
+ const row={id:song.id,user_id:currentUser.id,title:song.title,text:song.text,created_at:new Date(song.createdAt||Date.now()).toISOString(),updated_at:new Date(song.updatedAt||Date.now()).toISOString()};
+ const {error}=await sb.from('songs').upsert(row,{onConflict:'user_id,id'});
+ if(error)throw error;
+}
+async function syncLibrary(){
+ if(!currentUser||cloudBusy)return;
+ cloudBusy=true;setAuthStatus('Синхронизируем медиатеку…');
+ try{
+  const {data:cloudSongs,error}=await sb.from('songs').select('id,title,text,created_at,updated_at').order('updated_at',{ascending:false});
+  if(error)throw error;
+  const local=readLibrary(),cloud=(cloudSongs||[]).map(s=>({id:s.id,title:s.title,text:s.text,createdAt:Date.parse(s.created_at)||Date.now(),updatedAt:Date.parse(s.updated_at)||Date.now()}));
+  const merged=new Map(cloud.map(s=>[s.id,s]));
+  for(const song of local){const remote=merged.get(song.id);if(!remote||(song.updatedAt||0)>(remote.updatedAt||0)){await cloudSaveSong(song);merged.set(song.id,song);}}
+  const combined=[...merged.values()].sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+  writeLibrary(combined);renderLibrary();setAuthStatus('Медиатека синхронизирована. Песен: '+combined.length+'.');
+ }catch(e){console.error('Cloud sync failed',e);setAuthStatus('Не удалось синхронизировать медиатеку. Проверь таблицу songs и интернет. Локальные песни сохранены.');}
+ finally{cloudBusy=false;}
+}
+async function authAction(mode){
+ const email=$('authEmail').value.trim(),password=$('authPassword').value;
+ if(!email||!password){setAuthStatus('Введи электронную почту и пароль.');return;}
+ if(password.length<8){setAuthStatus('Пароль должен содержать не менее 8 символов.');return;}
+ $('authRegister').disabled=true;$('authLogin').disabled=true;
+ try{
+  const result=mode==='signup'?await sb.auth.signUp({email,password}):await sb.auth.signInWithPassword({email,password});
+  if(result.error)throw result.error;
+  if(mode==='signup'&&!result.data.session){setAuthStatus('Аккаунт создан. Проверь почту и подтверди адрес, затем войди.');return;}
+  showAuth(result.data.user);await syncLibrary();
+ }catch(e){setAuthStatus(e.message||'Ошибка авторизации.');}
+ finally{$('authRegister').disabled=false;$('authLogin').disabled=false;}
+}
+$('authRegister').onclick=()=>authAction('signup');
+$('authLogin').onclick=()=>authAction('login');
+$('authLogout').onclick=async()=>{const {error}=await sb.auth.signOut();if(error){setAuthStatus(error.message);return;}showAuth(null);setAuthStatus('Ты вышла из аккаунта. Локальная копия медиатеки осталась на этом устройстве.');};
+sb.auth.onAuthStateChange((event,session)=>{showAuth(session?.user||null);if(session?.user)setTimeout(()=>syncLibrary(),0);});
+async function deleteCloudSong(id){if(!currentUser)return;const {error}=await sb.from('songs').delete().eq('id',id);if(error)throw error;}
 function renderLibrary(){
  const items=readLibrary(),list=$('songList');list.innerHTML='';$('libraryCount').textContent=items.length+' '+(items.length===1?'песня':items.length>=2&&items.length<=4?'песни':'песен');
  if(!items.length){const empty=document.createElement('div');empty.className='libraryempty';empty.textContent='Здесь пока пусто. Добавь название, текст и аккорды, затем нажми «Сохранить в медиатеку».';list.appendChild(empty);return;}
@@ -67,7 +118,7 @@ function renderLibrary(){
   meta.append(title,sub);
   const actions=document.createElement('div');actions.className='songactions';
   const open=document.createElement('button');open.className='secondary';open.textContent='Открыть';open.onclick=()=>loadLibrarySong(song.id);
-  const del=document.createElement('button');del.className='quiet';del.textContent='Удалить';del.setAttribute('aria-label','Удалить '+(song.title||'песню'));del.onclick=()=>{if(!confirm('Удалить «'+(song.title||'Без названия')+'» из медиатеки?'))return;writeLibrary(readLibrary().filter(x=>x.id!==song.id));if(activeLibraryId===song.id)activeLibraryId=null;renderLibrary();};
+  const del=document.createElement('button');del.className='quiet';del.textContent='Удалить';del.setAttribute('aria-label','Удалить '+(song.title||'песню'));del.onclick=async()=>{if(!confirm('Удалить «'+(song.title||'Без названия')+'» из медиатеки?'))return;writeLibrary(readLibrary().filter(x=>x.id!==song.id));if(currentUser){try{await deleteCloudSong(song.id);}catch(e){setAuthStatus('Не удалось удалить облачную копию.');}}if(activeLibraryId===song.id)activeLibraryId=null;renderLibrary();};
   actions.append(open,del);item.append(meta,actions);list.appendChild(item);
  });
 }
@@ -76,7 +127,7 @@ function loadLibrarySong(id){
  activeLibraryId=song.id;$('songTitle').value=song.title||'';$('lyricsInput').value=song.text||'';
  $('applyLyrics').click();$('analysisNote').textContent='Открыта песня из твоей медиатеки. Изменения можно сохранить повторно.';
 }
-$('saveSong').onclick=()=>{
+$('saveSong').onclick=async()=>{
  const title=$('songTitle').value.trim(),textValue=$('lyricsInput').value.trim();
  if(!title){$('analysisNote').textContent='Сначала укажи название песни.';$('songTitle').focus();return;}
  if(!textValue){$('analysisNote').textContent='Добавь текст и аккорды перед сохранением.';$('lyricsInput').focus();return;}
@@ -84,7 +135,7 @@ $('saveSong').onclick=()=>{
   const items=readLibrary(),now=Date.now(),existing=items.find(x=>x.id===activeLibraryId);
   if(existing){existing.title=title;existing.text=textValue;existing.updatedAt=now;}
   else{const id='song-'+now+'-'+Math.random().toString(36).slice(2,8);items.push({id,title,text:textValue,createdAt:now,updatedAt:now});activeLibraryId=id;}
-  writeLibrary(items);renderLibrary();$('analysisNote').textContent='Сохранено в медиатеку на этом устройстве.';
+  writeLibrary(items);renderLibrary();if(currentUser){try{await cloudSaveSong(items.find(x=>x.id===activeLibraryId));$('analysisNote').textContent='Сохранено и синхронизировано с аккаунтом.';}catch(e){$('analysisNote').textContent='Сохранено на этом устройстве, но облачная синхронизация не удалась. Проверь настройки Supabase.';}}else{$('analysisNote').textContent='Сохранено на этом устройстве. Войди в аккаунт для облачной синхронизации.';}
  }catch(e){$('analysisNote').textContent='Не удалось сохранить. Возможно, в браузере закончилось место для данных.';}
 };
 $('newSong').onclick=()=>{
