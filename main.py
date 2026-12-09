@@ -204,3 +204,26 @@ def _select_ia_audio_file(files: list):
         return None
     candidates.sort(key=lambda row: (row[0], row[1]))
     return candidates[0][2]
+
+# Serve only the intended public assets from the repository root.
+# Do not mount the whole project directory: that could expose Python source and config files.
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+@app.get("/", include_in_schema=False)
+def serve_index():
+    return FileResponse(os.path.join(BASE_DIR, "index.html"), media_type="text/html")
+
+@app.get("/manifest.webmanifest", include_in_schema=False)
+def serve_manifest():
+    return FileResponse(
+        os.path.join(BASE_DIR, "manifest.webmanifest"),
+        media_type="application/manifest+json",
+    )
+
+@app.get("/sw.js", include_in_schema=False)
+def serve_service_worker():
+    return FileResponse(
+        os.path.join(BASE_DIR, "sw.js"),
+        media_type="application/javascript",
+        headers={"Service-Worker-Allowed": "/"},
+    )
