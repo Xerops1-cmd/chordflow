@@ -50,14 +50,14 @@ button,input,textarea{font:inherit}button{cursor:pointer;border:0;border-radius:
 </div><p class="footer">Приватность: исходный файл не загружается на сервер в этом демо. Не публикуй API-ключи в браузерном коде. Для коммерческого использования текстов и табулатур нужны соответствующие права или лицензии.</p></section>
 </main></div>
 <script>
-const $=id=>document.getElementById(id), file=$('file'), audio=$('audio');let objectUrl=null,stream=null,auto=true,lines=[],active=0,activeChord=0,raf=null,audioCtx=null,analyser=null,micSource=null,detectorTimer=null,chordHistory=[],lastAdvanceAt=0;
+const $=id=>document.getElementById(id), file=$('file'), audio=$('audio');let objectUrl=null,stream=null,auto=true,lines=[],active=0,activeChord=0,raf=null,audioCtx=null,analyser=null,micSource=null,detectorTimer=null,chordHistory=[],lastAdvanceAt=0,lastStableChord='';
 $('choose').onclick=()=>file.click();
 file.onchange=()=>{const f=file.files[0];if(!f)return;if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=URL.createObjectURL(f);audio.src=objectUrl;audio.style.display='block';$('track').style.display='flex';$('filename').textContent=f.name;$('filesize').textContent=(f.size/1048576).toFixed(1)+' МБ · локальный файл';$('status').textContent='Файл загружен';$('songTitle').value=f.name.replace(/\.[^.]+$/,'');$('analysisState').textContent='Файл готов';};
 $('toggle').onclick=()=>audio.paused?audio.play():audio.pause();audio.onplay=()=>$('toggle').textContent='Ⅱ';audio.onpause=()=>$('toggle').textContent='▶';
 $('demo').onclick=()=>$('lyricsInput').value='Em                 C\nПервая строка песни\nG                  D\nСледующая строка песни\nEm                 C\nТретья строка песни\nG                  D\nФинальная строка песни';
 function parseLine(s){let m=s.match(/^\s*((?:(?:[A-G](?:#|b)?(?:m|maj|min|dim|aug|sus|add)?\d*(?:\/[A-G](?:#|b)?)?)\s+)+)(.*)$/);if(m)return {chords:m[1].trim().split(/\s+/),text:m[2].trim()};let chords=[...s.matchAll(/\b[A-G](?:#|b)?(?:m|maj|min|dim|aug|sus|add)?\d*(?:\/[A-G](?:#|b)?)?\b/g)].map(x=>x[0]);return {chords,text:s.replace(/\b[A-G](?:#|b)?(?:m|maj|min|dim|aug|sus|add)?\d*(?:\/[A-G](?:#|b)?)?\b/g,'').trim()||s};}
 function render(){const view=$('lyricsView');view.innerHTML='<small class="muted">ТЕКСТ ПЕСНИ · '+(lines.length?lines.length+' СТРОК':'НЕТ РАЗМЕТКИ')+'</small>';lines.forEach((l,i)=>{const d=document.createElement('div');d.className='line'+(i===active?' active':'');d.textContent=(l.chords.length?'['+l.chords.join('  ')+']  ':'')+l.text;d.dataset.index=i;view.appendChild(d);});if(lines.length){const l=lines[active];$('currentChord').textContent=l.chords[activeChord]||l.chords[0]||'—';$('chordHint').textContent='Аккорд '+(activeChord+1)+' из '+Math.max(1,l.chords.length)+' · строка '+(active+1)+' из '+lines.length;$('chordRow').innerHTML='';(l.chords.length?l.chords:['—']).forEach((c,i)=>{const s=document.createElement('span');s.className='chipt'+(i===activeChord?' active':'');s.textContent=c;$('chordRow').appendChild(s)});const el=view.querySelector('[data-index="'+active+'"]');if(auto&&el)el.scrollIntoView({block:'center',behavior:'smooth'});}}
-$('applyLyrics').onclick=()=>{lines=$('lyricsInput').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map(parseLine);active=0;activeChord=0;chordHistory=[];render();$('analysisState').textContent=lines.length?'Разметка готова':'Нет текста';$('status').textContent=lines.length?'Можно играть':'Добавь текст';};
+$('applyLyrics').onclick=()=>{lines=$('lyricsInput').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map(parseLine);active=0;activeChord=0;chordHistory=[];lastStableChord='';render();$('analysisState').textContent=lines.length?'Разметка готова':'Нет текста';$('status').textContent=lines.length?'Можно играть':'Добавь текст';};
 $('nextLine').onclick=()=>{if(!lines.length)return;active=Math.min(active+1,lines.length-1);activeChord=0;render();};
 $('autoScroll').onclick=()=>{auto=!auto;$('autoScroll').textContent='Автопрокрутка: '+(auto?'Вкл.':'Выкл.');};
 $('analyze').onclick=async()=>{const f=file.files[0];if(!f){$('analysisNote').textContent='Сначала выбери аудиофайл.';return;}const b=$('analyze');b.disabled=true;b.textContent='Анализирую…';$('analysisState').textContent='Отправка на сервер';$('progress').style.width='25%';try{const fd=new FormData();fd.append('file',f,f.name||'audio.mp3');const response=await new Promise((resolve,reject)=>{const xhr=new XMLHttpRequest();xhr.open('POST','/api/analyze');xhr.timeout=120000;xhr.onload=()=>{let body={};try{body=JSON.parse(xhr.responseText||'{}')}catch(e){}resolve({ok:xhr.status>=200&&xhr.status<300,status:xhr.status,json:()=>Promise.resolve(body)});};xhr.onerror=()=>reject(new Error('Не удалось отправить файл. Проверь интернет-соединение.'));xhr.ontimeout=()=>reject(new Error('Сервер слишком долго обрабатывал файл. Попробуй ещё раз.'));xhr.upload.onprogress=e=>{if(e.lengthComputable)$('progress').style.width=Math.round(e.loaded/e.total*70)+'%';};xhr.send(fd);});const r=response;const data=await r.json();if(!r.ok){let detail=Array.isArray(data.detail)?data.detail.map(x=>[...(x.loc||[]),x.msg].join(': ')).join('; '):(typeof data.detail==='string'?data.detail:JSON.stringify(data.detail||'Ошибка сервера'));if(r.status===422)detail='Ошибка формата запроса: '+detail;else if(r.status===503)detail='На сервере не настроен OPENAI_API_KEY.';else if(r.status===502)detail=(typeof data.detail==='string'&&data.detail.trim()?data.detail:'Не удалось обратиться к сервису распознавания. Проверь настройки API.');throw new Error(detail);}$('lyricsInput').value=data.text;$('analysisState').textContent='Транскрипт готов';$('analysisNote').textContent=data.note||'Текст распознан. Проверь имена, повторы и разметку строк, затем загрузи её в режим исполнения.';$('progress').style.width='100%';}catch(e){$('analysisState').textContent='Не удалось';$('analysisNote').textContent=e.message;$('progress').style.width='0%';}finally{b.disabled=false;b.textContent='✦ Подготовить песню';}};
@@ -85,7 +85,7 @@ function advanceFromDetectedChord(name){
 }
 function detectChord(){
  if(!analyser||!audioCtx)return;
- const n=analyser.frequencyBinCount,buf=new Float32Array(n);analyser.getFloatFloatFrequencyData?analyser.getFloatFloatFrequencyData(buf):analyser.getFloatFrequencyData(buf);
+ const n=analyser.frequencyBinCount,buf=new Float32Array(n);analyser.getFloatFrequencyData(buf);
  const sr=audioCtx.sampleRate,fft=analyser.fftSize,energy=new Array(12).fill(0);
  const magAt=hz=>{
   const bin=hz*fft/sr;if(bin<1||bin>=n-1)return 0;
@@ -111,7 +111,8 @@ function detectChord(){
  chordHistory.push(best.name);if(chordHistory.length>9)chordHistory.shift();
  const counts={};chordHistory.forEach(c=>counts[c]=(counts[c]||0)+1);
  const stable=Object.entries(counts).sort((a,b)=>b[1]-a[1])[0];
- if(stable&&stable[1]>=5){
+ if(stable&&stable[1]>=5&&stable[0]!==lastStableChord){
+  lastStableChord=stable[0];
   $('currentChord').textContent=stable[0];
   $('chordHint').textContent='Микрофон услышал '+stable[0]+' · сверяю с последовательностью';
   advanceFromDetectedChord(stable[0]);
