@@ -50,31 +50,76 @@ button,input,textarea{font:inherit}button{cursor:pointer;border:0;border-radius:
 </div><p class="footer">Приватность: исходный файл не загружается на сервер в этом демо. Не публикуй API-ключи в браузерном коде. Для коммерческого использования текстов и табулатур нужны соответствующие права или лицензии.</p></section>
 </main></div>
 <script>
-const $=id=>document.getElementById(id), file=$('file'), audio=$('audio');let objectUrl=null,stream=null,auto=true,lines=[],active=0,raf=null,audioCtx=null,analyser=null,micSource=null,detectorTimer=null,chordHistory=[];
+const $=id=>document.getElementById(id), file=$('file'), audio=$('audio');let objectUrl=null,stream=null,auto=true,lines=[],active=0,activeChord=0,raf=null,audioCtx=null,analyser=null,micSource=null,detectorTimer=null,chordHistory=[],lastAdvanceAt=0;
 $('choose').onclick=()=>file.click();
 file.onchange=()=>{const f=file.files[0];if(!f)return;if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=URL.createObjectURL(f);audio.src=objectUrl;audio.style.display='block';$('track').style.display='flex';$('filename').textContent=f.name;$('filesize').textContent=(f.size/1048576).toFixed(1)+' МБ · локальный файл';$('status').textContent='Файл загружен';$('songTitle').value=f.name.replace(/\.[^.]+$/,'');$('analysisState').textContent='Файл готов';};
 $('toggle').onclick=()=>audio.paused?audio.play():audio.pause();audio.onplay=()=>$('toggle').textContent='Ⅱ';audio.onpause=()=>$('toggle').textContent='▶';
 $('demo').onclick=()=>$('lyricsInput').value='Em                 C\nПервая строка песни\nG                  D\nСледующая строка песни\nEm                 C\nТретья строка песни\nG                  D\nФинальная строка песни';
 function parseLine(s){let m=s.match(/^\s*((?:(?:[A-G](?:#|b)?(?:m|maj|min|dim|aug|sus|add)?\d*(?:\/[A-G](?:#|b)?)?)\s+)+)(.*)$/);if(m)return {chords:m[1].trim().split(/\s+/),text:m[2].trim()};let chords=[...s.matchAll(/\b[A-G](?:#|b)?(?:m|maj|min|dim|aug|sus|add)?\d*(?:\/[A-G](?:#|b)?)?\b/g)].map(x=>x[0]);return {chords,text:s.replace(/\b[A-G](?:#|b)?(?:m|maj|min|dim|aug|sus|add)?\d*(?:\/[A-G](?:#|b)?)?\b/g,'').trim()||s};}
-function render(){const view=$('lyricsView');view.innerHTML='<small class="muted">ТЕКСТ ПЕСНИ · '+(lines.length?lines.length+' СТРОК':'НЕТ РАЗМЕТКИ')+'</small>';lines.forEach((l,i)=>{const d=document.createElement('div');d.className='line'+(i===active?' active':'');d.textContent=(l.chords.length?'['+l.chords.join('  ')+']  ':'')+l.text;d.dataset.index=i;view.appendChild(d);});if(lines.length){const l=lines[active];$('currentChord').textContent=l.chords[0]||'—';$('chordHint').textContent='Строка '+(active+1)+' из '+lines.length;$('chordRow').innerHTML='';(l.chords.length?l.chords:['—']).forEach(c=>{const s=document.createElement('span');s.className='chipt active';s.textContent=c;$('chordRow').appendChild(s)});const el=view.querySelector('[data-index="'+active+'"]');if(auto&&el)el.scrollIntoView({block:'center',behavior:'smooth'});}}
-$('applyLyrics').onclick=()=>{lines=$('lyricsInput').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map(parseLine);active=0;render();$('analysisState').textContent=lines.length?'Разметка готова':'Нет текста';$('status').textContent=lines.length?'Можно играть':'Добавь текст';};
-$('nextLine').onclick=()=>{if(!lines.length)return;active=Math.min(active+1,lines.length-1);render();};
+function render(){const view=$('lyricsView');view.innerHTML='<small class="muted">ТЕКСТ ПЕСНИ · '+(lines.length?lines.length+' СТРОК':'НЕТ РАЗМЕТКИ')+'</small>';lines.forEach((l,i)=>{const d=document.createElement('div');d.className='line'+(i===active?' active':'');d.textContent=(l.chords.length?'['+l.chords.join('  ')+']  ':'')+l.text;d.dataset.index=i;view.appendChild(d);});if(lines.length){const l=lines[active];$('currentChord').textContent=l.chords[activeChord]||l.chords[0]||'—';$('chordHint').textContent='Аккорд '+(activeChord+1)+' из '+Math.max(1,l.chords.length)+' · строка '+(active+1)+' из '+lines.length;$('chordRow').innerHTML='';(l.chords.length?l.chords:['—']).forEach((c,i)=>{const s=document.createElement('span');s.className='chipt'+(i===activeChord?' active':'');s.textContent=c;$('chordRow').appendChild(s)});const el=view.querySelector('[data-index="'+active+'"]');if(auto&&el)el.scrollIntoView({block:'center',behavior:'smooth'});}}
+$('applyLyrics').onclick=()=>{lines=$('lyricsInput').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map(parseLine);active=0;activeChord=0;chordHistory=[];render();$('analysisState').textContent=lines.length?'Разметка готова':'Нет текста';$('status').textContent=lines.length?'Можно играть':'Добавь текст';};
+$('nextLine').onclick=()=>{if(!lines.length)return;active=Math.min(active+1,lines.length-1);activeChord=0;render();};
 $('autoScroll').onclick=()=>{auto=!auto;$('autoScroll').textContent='Автопрокрутка: '+(auto?'Вкл.':'Выкл.');};
 $('analyze').onclick=async()=>{const f=file.files[0];if(!f){$('analysisNote').textContent='Сначала выбери аудиофайл.';return;}const b=$('analyze');b.disabled=true;b.textContent='Анализирую…';$('analysisState').textContent='Отправка на сервер';$('progress').style.width='25%';try{const fd=new FormData();fd.append('file',f,f.name||'audio.mp3');const response=await new Promise((resolve,reject)=>{const xhr=new XMLHttpRequest();xhr.open('POST','/api/analyze');xhr.timeout=120000;xhr.onload=()=>{let body={};try{body=JSON.parse(xhr.responseText||'{}')}catch(e){}resolve({ok:xhr.status>=200&&xhr.status<300,status:xhr.status,json:()=>Promise.resolve(body)});};xhr.onerror=()=>reject(new Error('Не удалось отправить файл. Проверь интернет-соединение.'));xhr.ontimeout=()=>reject(new Error('Сервер слишком долго обрабатывал файл. Попробуй ещё раз.'));xhr.upload.onprogress=e=>{if(e.lengthComputable)$('progress').style.width=Math.round(e.loaded/e.total*70)+'%';};xhr.send(fd);});const r=response;const data=await r.json();if(!r.ok){let detail=Array.isArray(data.detail)?data.detail.map(x=>[...(x.loc||[]),x.msg].join(': ')).join('; '):(typeof data.detail==='string'?data.detail:JSON.stringify(data.detail||'Ошибка сервера'));if(r.status===422)detail='Ошибка формата запроса: '+detail;else if(r.status===503)detail='На сервере не настроен OPENAI_API_KEY.';else if(r.status===502)detail=(typeof data.detail==='string'&&data.detail.trim()?data.detail:'Не удалось обратиться к сервису распознавания. Проверь настройки API.');throw new Error(detail);}$('lyricsInput').value=data.text;$('analysisState').textContent='Транскрипт готов';$('analysisNote').textContent=data.note||'Текст распознан. Проверь имена, повторы и разметку строк, затем загрузи её в режим исполнения.';$('progress').style.width='100%';}catch(e){$('analysisState').textContent='Не удалось';$('analysisNote').textContent=e.message;$('progress').style.width='0%';}finally{b.disabled=false;b.textContent='✦ Подготовить песню';}};
+function chordKey(value){
+ const m=String(value||'').match(/^([A-G](?:#|b)?)(.*)$/i);if(!m)return '';
+ const roots={'C':0,'B#':0,'C#':1,'DB':1,'D':2,'D#':3,'EB':3,'E':4,'FB':4,'E#':5,'F':5,'F#':6,'GB':6,'G':7,'G#':8,'AB':8,'A':9,'A#':10,'BB':10,'B':11,'CB':11};
+ const root=roots[m[1].toUpperCase()];if(root===undefined)return '';
+ const suffix=m[2].toLowerCase();let quality='maj';
+ if(suffix.includes('dim')||suffix.includes('°'))quality='dim';
+ else if(suffix.includes('sus4'))quality='sus4';
+ else if(/(^|[^a-z])m(?!aj)/.test(suffix)||suffix.startsWith('min'))quality='min';
+ return root+':'+quality;
+}
+function advanceFromDetectedChord(name){
+ if(!lines.length)return;
+ const key=chordKey(name);if(!key)return;
+ const now=Date.now();if(now-lastAdvanceAt<850)return;
+ const current=lines[active];if(!current)return;
+ // Advance only to the next chord in the written sequence, never jump ahead.
+ for(let i=activeChord+1;i<current.chords.length;i++){
+  if(chordKey(current.chords[i])===key){activeChord=i;lastAdvanceAt=now;render();return;}
+ }
+ const next=lines[active+1];
+ if(next&&next.chords.length&&chordKey(next.chords[0])===key){active++;activeChord=0;lastAdvanceAt=now;render();}
+}
 function detectChord(){
- if(!analyser)return;const n=analyser.frequencyBinCount,buf=new Float32Array(n);analyser.getFloatFrequencyData(buf);
- const energy=new Array(12).fill(0),sr=audioCtx.sampleRate,fft=analyser.fftSize;
- for(let i=2;i<n;i++){const db=buf[i];if(db < -78)continue;const hz=i*sr/fft;if(hz<75||hz>1000)continue;const midi=69+12*Math.log2(hz/440),pc=((Math.round(midi)%12)+12)%12;energy[pc]+=Math.pow(10,db/20);}
- const sum=energy.reduce((a,b)=>a+b,0);if(sum<0.015)return;
- const templates=[['', [0,4,7]],['m',[0,3,7]],['dim',[0,3,6]],['sus4',[0,5,7]]],names=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
- let best={score:-1,name:'—'};for(let root=0;root<12;root++)for(const [suffix,ints] of templates){let score=0;for(let j=0;j<12;j++){const v=energy[(root+j)%12]/sum;score+=ints.includes(j)?v: -v*.18;}if(score>best.score)best={score,name:names[root]+suffix};}
- if(best.score<0.12)return;chordHistory.push(best.name);if(chordHistory.length>7)chordHistory.shift();
- const counts={};chordHistory.forEach(c=>counts[c]=(counts[c]||0)+1);const stable=Object.entries(counts).sort((a,b)=>b[1]-a[1])[0];
- if(stable&&stable[1]>=4){$('currentChord').textContent=stable[0];$('chordHint').textContent='Экспериментальное распознавание · уверенность ограничена';}
+ if(!analyser||!audioCtx)return;
+ const n=analyser.frequencyBinCount,buf=new Float32Array(n);analyser.getFloatFloatFrequencyData?analyser.getFloatFloatFrequencyData(buf):analyser.getFloatFrequencyData(buf);
+ const sr=audioCtx.sampleRate,fft=analyser.fftSize,energy=new Array(12).fill(0);
+ const magAt=hz=>{
+  const bin=hz*fft/sr;if(bin<1||bin>=n-1)return 0;
+  const i=Math.round(bin);const db=buf[i];return db>-95?Math.pow(10,db/20):0;
+ };
+ // Harmonic summation gives guitar fundamentals more weight than isolated overtones.
+ for(let midi=40;midi<=84;midi++){
+  const hz=440*Math.pow(2,(midi-69)/12);let salience=0;
+  for(let h=1;h<=4;h++)salience+=magAt(hz*h)/h;
+  energy[((midi%12)+12)%12]+=salience;
+ }
+ const sum=energy.reduce((a,b)=>a+b,0);if(sum<0.012)return;
+ const templates=[['',[0,4,7]],['m',[0,3,7]],['dim',[0,3,6]],['sus4',[0,5,7]]];
+ const names=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+ let best={score:-1,name:'—',root:0,quality:''},second=-1;
+ for(let root=0;root<12;root++)for(const [suffix,intervals] of templates){
+  let inside=0,outside=0;
+  for(let j=0;j<12;j++){const v=energy[(root+j)%12]/sum;if(intervals.includes(j))inside+=v;else outside+=v;}
+  const score=inside-outside*.32;
+  if(score>best.score){second=best.score;best={score,name:names[root]+suffix,root,quality:suffix};}else if(score>second)second=score;
+ }
+ if(best.score<0.16||best.score-second<0.012)return;
+ chordHistory.push(best.name);if(chordHistory.length>9)chordHistory.shift();
+ const counts={};chordHistory.forEach(c=>counts[c]=(counts[c]||0)+1);
+ const stable=Object.entries(counts).sort((a,b)=>b[1]-a[1])[0];
+ if(stable&&stable[1]>=5){
+  $('currentChord').textContent=stable[0];
+  $('chordHint').textContent='Микрофон услышал '+stable[0]+' · сверяю с последовательностью';
+  advanceFromDetectedChord(stable[0]);
+ }
 }
 $('mic').onclick=async function(){
  if(stream){if(detectorTimer)clearInterval(detectorTimer);detectorTimer=null;stream.getTracks().forEach(t=>t.stop());stream=null;if(audioCtx){await audioCtx.close();audioCtx=null;}analyser=null;this.classList.remove('listening');this.textContent='🎙 Включить микрофон';$('status').textContent='Микрофон выключен';$('micNote').textContent='Микрофон остановлен.';return;}
- try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});audioCtx=new (window.AudioContext||window.webkitAudioContext)();analyser=audioCtx.createAnalyser();analyser.fftSize=8192;analyser.smoothingTimeConstant=.72;micSource=audioCtx.createMediaStreamSource(stream);micSource.connect(analyser);detectorTimer=setInterval(detectChord,350);this.classList.add('listening');this.textContent='■ Выключить микрофон';$('status').textContent='Микрофон активен';$('micNote').textContent='Экспериментальный анализ спектра микрофона включён. Он оценивает одиночные/чистые аккорды и может ошибаться при шуме, переборах, басовых нотах и звучащей фонограмме. Не отправляет микрофонный звук на сервер.';}catch(e){$('status').textContent='Нет доступа к микрофону';$('micNote').textContent='Разреши доступ к микрофону в настройках браузера. Нужен HTTPS или localhost.';}
+ try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});audioCtx=new (window.AudioContext||window.webkitAudioContext)();analyser=audioCtx.createAnalyser();analyser.fftSize=16384;analyser.smoothingTimeConstant=.35;micSource=audioCtx.createMediaStreamSource(stream);micSource.connect(analyser);detectorTimer=setInterval(detectChord,220);this.classList.add('listening');this.textContent='■ Выключить микрофон';$('status').textContent='Микрофон активен';$('micNote').textContent='Микрофон анализирует гармоники и сверяет распознанный аккорд со следующим аккордом в разметке. Удерживай аккорд примерно секунду. Чистое звучание без фоновой музыки распознаётся лучше; сложные аккорды и шум могут снижать точность. Звук остаётся в браузере.';}catch(e){$('status').textContent='Нет доступа к микрофону';$('micNote').textContent='Разреши доступ к микрофону в настройках браузера. Нужен HTTPS или localhost.';}
 };
 window.addEventListener('beforeunload',()=>{if(stream)stream.getTracks().forEach(t=>t.stop());if(detectorTimer)clearInterval(detectorTimer);if(objectUrl)URL.revokeObjectURL(objectUrl)});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
