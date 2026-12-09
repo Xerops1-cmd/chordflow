@@ -55,10 +55,29 @@ $('choose').onclick=()=>file.click();
 file.onchange=()=>{const f=file.files[0];if(!f)return;if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=URL.createObjectURL(f);audio.src=objectUrl;audio.style.display='block';$('track').style.display='flex';$('filename').textContent=f.name;$('filesize').textContent=(f.size/1048576).toFixed(1)+' МБ · локальный файл';$('status').textContent='Файл загружен';$('songTitle').value=f.name.replace(/\.[^.]+$/,'');$('analysisState').textContent='Файл готов';};
 $('toggle').onclick=()=>audio.paused?audio.play():audio.pause();audio.onplay=()=>$('toggle').textContent='Ⅱ';audio.onpause=()=>$('toggle').textContent='▶';
 $('demo').onclick=()=>$('lyricsInput').value='Em                 C\nПервая строка песни\nG                  D\nСледующая строка песни\nEm                 C\nТретья строка песни\nG                  D\nФинальная строка песни';
-function parseLine(s){let m=s.match(/^\s*((?:(?:[A-G](?:#|b)?(?:m|maj|min|dim|aug|sus|add)?\d*(?:\/[A-G](?:#|b)?)?)\s+)+)(.*)$/);if(m)return {chords:m[1].trim().split(/\s+/),text:m[2].trim()};let chords=[...s.matchAll(/\b[A-G](?:#|b)?(?:m|maj|min|dim|aug|sus|add)?\d*(?:\/[A-G](?:#|b)?)?\b/g)].map(x=>x[0]);return {chords,text:s.replace(/\b[A-G](?:#|b)?(?:m|maj|min|dim|aug|sus|add)?\d*(?:\/[A-G](?:#|b)?)?\b/g,'').trim()||s};}
+function parseLine(s){
+ const chordPattern=/^[A-G](?:#|b)?(?:m|maj|min|dim|aug|sus|add)?(?:\\d+)?(?:\\/[A-G](?:#|b)?)?$/i;
+ const parts=s.trim().split(/\\s+/).filter(Boolean);
+ let count=0;while(count<parts.length&&chordPattern.test(parts[count]))count++;
+ if(count>0)return {chords:parts.slice(0,count),text:parts.slice(count).join(' ').trim()};
+ const inline=[...s.matchAll(/\\b[A-G](?:#|b)?(?:m|maj|min|dim|aug|sus|add)?\\d*(?:\\/[A-G](?:#|b)?)?\\b/g)].map(x=>x[0]);
+ return {chords:inline,text:s.replace(/\\b[A-G](?:#|b)?(?:m|maj|min|dim|aug|sus|add)?\\d*(?:\\/[A-G](?:#|b)?)?\\b/g,'').trim()||s};
+}
+function buildChordRows(rawLines){
+ const parsed=[];
+ for(let i=0;i<rawLines.length;i++){
+  const row=parseLine(rawLines[i]);
+  if(row.chords.length&&!row.text&&i+1<rawLines.length){
+   const next=parseLine(rawLines[i+1]);
+   if(!next.chords.length){row.text=next.text||rawLines[i+1];i++;}
+  }
+  if(row.chords.length||row.text)parsed.push(row);
+ }
+ return parsed;
+}
 function render(){const view=$('lyricsView');view.innerHTML='<small class="muted">ТЕКСТ ПЕСНИ · '+(lines.length?lines.length+' СТРОК':'НЕТ РАЗМЕТКИ')+'</small>';lines.forEach((l,i)=>{const d=document.createElement('div');d.className='line'+(i===active?' active':'');d.textContent=(l.chords.length?'['+l.chords.join('  ')+']  ':'')+l.text;d.dataset.index=i;view.appendChild(d);});if(lines.length){const l=lines[active];$('currentChord').textContent=l.chords[activeChord]||l.chords[0]||'—';$('chordHint').textContent='Аккорд '+(activeChord+1)+' из '+Math.max(1,l.chords.length)+' · строка '+(active+1)+' из '+lines.length;$('chordRow').innerHTML='';(l.chords.length?l.chords:['—']).forEach((c,i)=>{const s=document.createElement('span');s.className='chipt'+(i===activeChord?' active':'');s.textContent=c;$('chordRow').appendChild(s)});const el=view.querySelector('[data-index="'+active+'"]');if(auto&&el)el.scrollIntoView({block:'center',behavior:'smooth'});}}
-$('applyLyrics').onclick=()=>{lines=$('lyricsInput').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map(parseLine);active=0;activeChord=0;chordHistory=[];lastStableChord='';render();$('analysisState').textContent=lines.length?'Разметка готова':'Нет текста';$('status').textContent=lines.length?'Можно играть':'Добавь текст';};
-$('nextLine').onclick=()=>{if(!lines.length)return;active=Math.min(active+1,lines.length-1);activeChord=0;render();};
+$('applyLyrics').onclick=()=>{lines=buildChordRows($('lyricsInput').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean));active=0;activeChord=0;chordHistory=[];lastStableChord='';render();$('analysisState').textContent=lines.length?'Разметка готова':'Нет текста';$('status').textContent=lines.length?'Можно играть':'Добавь текст';};
+$('nextLine').onclick=()=>{if(!lines.length)return;active=Math.min(active+1,lines.length-1);activeChord=0;chordHistory=[];lastStableChord='';render();};
 $('autoScroll').onclick=()=>{auto=!auto;$('autoScroll').textContent='Автопрокрутка: '+(auto?'Вкл.':'Выкл.');};
 $('analyze').onclick=async()=>{const f=file.files[0];if(!f){$('analysisNote').textContent='Сначала выбери аудиофайл.';return;}const b=$('analyze');b.disabled=true;b.textContent='Анализирую…';$('analysisState').textContent='Отправка на сервер';$('progress').style.width='25%';try{const fd=new FormData();fd.append('file',f,f.name||'audio.mp3');const response=await new Promise((resolve,reject)=>{const xhr=new XMLHttpRequest();xhr.open('POST','/api/analyze');xhr.timeout=120000;xhr.onload=()=>{let body={};try{body=JSON.parse(xhr.responseText||'{}')}catch(e){}resolve({ok:xhr.status>=200&&xhr.status<300,status:xhr.status,json:()=>Promise.resolve(body)});};xhr.onerror=()=>reject(new Error('Не удалось отправить файл. Проверь интернет-соединение.'));xhr.ontimeout=()=>reject(new Error('Сервер слишком долго обрабатывал файл. Попробуй ещё раз.'));xhr.upload.onprogress=e=>{if(e.lengthComputable)$('progress').style.width=Math.round(e.loaded/e.total*70)+'%';};xhr.send(fd);});const r=response;const data=await r.json();if(!r.ok){let detail=Array.isArray(data.detail)?data.detail.map(x=>[...(x.loc||[]),x.msg].join(': ')).join('; '):(typeof data.detail==='string'?data.detail:JSON.stringify(data.detail||'Ошибка сервера'));if(r.status===422)detail='Ошибка формата запроса: '+detail;else if(r.status===503)detail='На сервере не настроен OPENAI_API_KEY.';else if(r.status===502)detail=(typeof data.detail==='string'&&data.detail.trim()?data.detail:'Не удалось обратиться к сервису распознавания. Проверь настройки API.');throw new Error(detail);}$('lyricsInput').value=data.text;$('analysisState').textContent='Транскрипт готов';$('analysisNote').textContent=data.note||'Текст распознан. Проверь имена, повторы и разметку строк, затем загрузи её в режим исполнения.';$('progress').style.width='100%';}catch(e){$('analysisState').textContent='Не удалось';$('analysisNote').textContent=e.message;$('progress').style.width='0%';}finally{b.disabled=false;b.textContent='✦ Подготовить песню';}};
 function chordKey(value){
@@ -86,41 +105,49 @@ function advanceFromDetectedChord(name){
 function detectChord(){
  if(!analyser||!audioCtx)return;
  const n=analyser.frequencyBinCount,buf=new Float32Array(n);analyser.getFloatFrequencyData(buf);
- const sr=audioCtx.sampleRate,fft=analyser.fftSize,energy=new Array(12).fill(0);
- const magAt=hz=>{
-  const bin=hz*fft/sr;if(bin<1||bin>=n-1)return 0;
-  const i=Math.round(bin);const db=buf[i];return db>-95?Math.pow(10,db/20):0;
+ const sr=audioCtx.sampleRate,fft=analyser.fftSize,notes=new Array(12).fill(0);
+ const peakAt=hz=>{
+  const center=hz*fft/sr;if(center<2||center>=n-2)return 0;
+  const bin=Math.round(center);let db=-120;
+  for(let k=-2;k<=2;k++)db=Math.max(db,buf[bin+k]);
+  return db>-100?Math.pow(10,db/20):0;
  };
- // Harmonic summation gives guitar fundamentals more weight than isolated overtones.
- for(let midi=40;midi<=84;midi++){
-  const hz=440*Math.pow(2,(midi-69)/12);let salience=0;
-  for(let h=1;h<=4;h++)salience+=magAt(hz*h)/h;
-  energy[((midi%12)+12)%12]+=salience;
+ // Read fundamentals across several octaves; avoid letting a single overtone dominate.
+ for(let midi=40;midi<=83;midi++){
+  const hz=440*Math.pow(2,(midi-69)/12);
+  const v=peakAt(hz);
+  if(v>0)notes[midi%12]+=v/(1+Math.max(0,Math.floor((midi-40)/12))*.18);
  }
- const sum=energy.reduce((a,b)=>a+b,0);if(sum<0.012)return;
+ const total=notes.reduce((a,b)=>a+b,0);
+ if(total<0.00008){chordHistory=[];return;}
+ const chroma=notes.map(v=>v/total);
  const templates=[['',[0,4,7]],['m',[0,3,7]],['dim',[0,3,6]],['sus4',[0,5,7]]];
  const names=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
- let best={score:-1,name:'—',root:0,quality:''},second=-1;
+ let best={score:-1,name:'—'},second=-1;
  for(let root=0;root<12;root++)for(const [suffix,intervals] of templates){
-  let inside=0,outside=0;
-  for(let j=0;j<12;j++){const v=energy[(root+j)%12]/sum;if(intervals.includes(j))inside+=v;else outside+=v;}
-  const score=inside-outside*.32;
-  if(score>best.score){second=best.score;best={score,name:names[root]+suffix,root,quality:suffix};}else if(score>second)second=score;
+  let chord=0,other=0;
+  for(let j=0;j<12;j++){
+   const v=chroma[(root+j)%12];
+   if(intervals.includes(j))chord+=v;else other+=v;
+  }
+  const score=chord/intervals.length-other/9;
+  if(score>best.score){second=best.score;best={score,name:names[root]+suffix};}
+  else if(score>second)second=score;
  }
- if(best.score<0.16||best.score-second<0.012)return;
- chordHistory.push(best.name);if(chordHistory.length>9)chordHistory.shift();
- const counts={};chordHistory.forEach(c=>counts[c]=(counts[c]||0)+1);
+ if(best.score<0.10||best.score-second<0.006){chordHistory=[];return;}
+ chordHistory.push(best.name);if(chordHistory.length>7)chordHistory.shift();
+ const counts={};chordHistory.forEach(x=>counts[x]=(counts[x]||0)+1);
  const stable=Object.entries(counts).sort((a,b)=>b[1]-a[1])[0];
- if(stable&&stable[1]>=5&&stable[0]!==lastStableChord){
+ if(stable&&stable[1]>=4&&stable[0]!==lastStableChord){
   lastStableChord=stable[0];
   $('currentChord').textContent=stable[0];
-  $('chordHint').textContent='Микрофон услышал '+stable[0]+' · сверяю с последовательностью';
+  $('chordHint').textContent='Распознано микрофоном: '+stable[0];
   advanceFromDetectedChord(stable[0]);
  }
 }
 $('mic').onclick=async function(){
  if(stream){if(detectorTimer)clearInterval(detectorTimer);chordHistory=[];lastStableChord='';detectorTimer=null;stream.getTracks().forEach(t=>t.stop());stream=null;if(audioCtx){await audioCtx.close();audioCtx=null;}analyser=null;this.classList.remove('listening');this.textContent='🎙 Включить микрофон';$('status').textContent='Микрофон выключен';$('micNote').textContent='Микрофон остановлен.';return;}
- try{chordHistory=[];lastStableChord='';lastAdvanceAt=0;stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});audioCtx=new (window.AudioContext||window.webkitAudioContext)();analyser=audioCtx.createAnalyser();analyser.fftSize=16384;analyser.smoothingTimeConstant=.35;micSource=audioCtx.createMediaStreamSource(stream);micSource.connect(analyser);detectorTimer=setInterval(detectChord,220);this.classList.add('listening');this.textContent='■ Выключить микрофон';$('status').textContent='Микрофон активен';$('micNote').textContent='Микрофон анализирует гармоники и сверяет распознанный аккорд со следующим аккордом в разметке. Удерживай аккорд примерно секунду. Чистое звучание без фоновой музыки распознаётся лучше; сложные аккорды и шум могут снижать точность. Звук остаётся в браузере.';}catch(e){$('status').textContent='Нет доступа к микрофону';$('micNote').textContent='Разреши доступ к микрофону в настройках браузера. Нужен HTTPS или localhost.';}
+ try{chordHistory=[];lastStableChord='';lastAdvanceAt=0;stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});audioCtx=new (window.AudioContext||window.webkitAudioContext)();await audioCtx.resume();analyser=audioCtx.createAnalyser();analyser.fftSize=16384;analyser.smoothingTimeConstant=.12;analyser.minDecibels=-100;analyser.maxDecibels=-20;micSource=audioCtx.createMediaStreamSource(stream);micSource.connect(analyser);detectorTimer=setInterval(detectChord,220);this.classList.add('listening');this.textContent='■ Выключить микрофон';$('status').textContent='Микрофон активен';$('micNote').textContent='Микрофон анализирует частоты нот и ищет устойчивый аккорд. Дай каждому аккорду прозвучать около секунды. Для проверки играй по одному чистому аккорду без фоновой музыки. Звук остаётся в браузере.';}catch(e){$('status').textContent='Нет доступа к микрофону';$('micNote').textContent='Разреши доступ к микрофону в настройках браузера. Нужен HTTPS или localhost.';}
 };
 window.addEventListener('beforeunload',()=>{if(stream)stream.getTracks().forEach(t=>t.stop());if(detectorTimer)clearInterval(detectorTimer);if(objectUrl)URL.revokeObjectURL(objectUrl)});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
