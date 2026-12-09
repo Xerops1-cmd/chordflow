@@ -75,10 +75,15 @@ button:hover{transform:translateY(-1px);filter:saturate(1.08)}
 <body><div class="shell">
 <header class="top"><div class="brand"><div class="logo">♫</div>ChordFlow</div><span class="tag">AI GUITAR ASSISTANT</span></header>
 <section class="authpanel"><h2>Аккаунт ChordFlow</h2><div id="authSignedOut"><div class="authgrid"><input id="authEmail" class="field" type="email" autocomplete="email" placeholder="Электронная почта"><input id="authPassword" class="field" type="password" autocomplete="current-password" placeholder="Пароль (не менее 8 символов)"></div><div class="authactions"><button class="primary" id="authRegister">Создать аккаунт</button><button class="secondary" id="authLogin">Войти</button></div></div><div id="authSignedIn" style="display:none"><span id="authUser"></span> <button class="quiet" id="authLogout">Выйти</button></div><div class="authstatus" id="authStatus">Войди или зарегистрируйся, чтобы синхронизировать медиатеку между устройствами.</div></section>
-<section class="hero"><div class="eyebrow">Играйте, а не листайте</div><h1>Песня под рукой.<br>Аккорды под контролем.</h1><p>Найди песню по названию или исполнителю — ChordFlow попробует загрузить доступные слова и подготовить разметку. ♡</p></section>
+<section class="hero"><div class="eyebrow">Играйте, а не листайте</div><h1>Песня под рукой.<br>Аккорды под контролем.</h1><p>Добавляй текст и аккорды вручную или открывай разрешённый внешний источник прямо в ChordFlow. ♡</p></section>
 <main class="grid">
 <section class="panel">
 <h2>Моя музыкальная библиотека</h2>
+<div class="note" style="margin:0 0 10px">Открой страницу с текстом и аккордами из разрешённого источника. ChordFlow не копирует её содержимое автоматически.</div>
+<label class="fieldlabel" for="sourceUrl">Ссылка на источник (например, AmDm)</label>
+<div class="row"><input id="sourceUrl" class="field" type="url" inputmode="url" placeholder="https://amdm.ru/..." style="flex:1;min-width:190px"><button class="primary" id="openSource">Открыть источник</button></div>
+<div class="controls" id="sourceActions" style="display:none"><a id="sourceNewTab" class="quiet" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:9px 12px;border-radius:12px;text-decoration:none">Открыть в отдельной вкладке ↗</a></div>
+<div id="sourceFrameWrap" style="display:none;margin-top:12px"><iframe id="sourceFrame" title="Внешний источник с текстом и аккордами" referrerpolicy="no-referrer" style="width:100%;height:520px;border:1px solid var(--line);border-radius:14px;background:white"></iframe><p class="note">Если страница не отображается, значит источник запрещает встраивание. Используй кнопку открытия в отдельной вкладке.</p></div>
 </div>
 <div id="track" class="track" style="display:none"><div class="cover">♫</div><div class="trackname"><b id="filename">Моя песня</b><small id="filesize">Аудиофайл</small></div><button class="play" id="toggle" aria-label="Воспроизвести">▶</button></div>
 <audio id="audio" class="audio" controls style="display:none"></audio>
@@ -204,6 +209,18 @@ $('newSong').onclick=()=>{
 
 // Search catalogue metadata and fetch available lyrics only after a result is selected.
 function escHTML(value){return String(value||"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));}
+$('openSource').onclick=()=>{
+ const raw=$('sourceUrl').value.trim();
+ let url;
+ try{url=new URL(raw);}catch(e){$('analysisNote').textContent='Вставь корректную ссылку, начинающуюся с https://';return;}
+ if(!['https:','http:'].includes(url.protocol)){$('analysisNote').textContent='Поддерживаются только обычные веб-ссылки.';return;}
+ $('sourceFrame').src=url.href;
+ $('sourceFrameWrap').style.display='block';
+ $('sourceActions').style.display='flex';
+ $('sourceNewTab').href=url.href;
+ $('analysisNote').textContent='Пробую открыть источник внутри ChordFlow. Если сайт запрещает встраивание, открой его в отдельной вкладке.';
+};
+$('sourceUrl').addEventListener('keydown',e=>{if(e.key==='Enter')$('openSource').click();});
 $('demo').onclick=()=>$('lyricsInput').value='Em                 C\nПервая строка песни\nG                  D\nСледующая строка песни\nEm                 C\nТретья строка песни\nG                  D\nФинальная строка песни';
 function parseLine(s){
  const chordPattern=/^[A-G](?:#|b)?(?:m|maj|min|dim|aug|sus|add)?(?:\d+)?(?:\/[A-G](?:#|b)?)?$/i;
