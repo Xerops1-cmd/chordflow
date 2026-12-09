@@ -56,12 +56,12 @@ file.onchange=()=>{const f=file.files[0];if(!f)return;if(objectUrl)URL.revokeObj
 $('toggle').onclick=()=>audio.paused?audio.play():audio.pause();audio.onplay=()=>$('toggle').textContent='Ⅱ';audio.onpause=()=>$('toggle').textContent='▶';
 $('demo').onclick=()=>$('lyricsInput').value='Em                 C\nПервая строка песни\nG                  D\nСледующая строка песни\nEm                 C\nТретья строка песни\nG                  D\nФинальная строка песни';
 function parseLine(s){
- const chordPattern=/^[A-G](?:#|b)?(?:m|maj|min|dim|aug|sus|add)?(?:\\d+)?(?:\\/[A-G](?:#|b)?)?$/i;
- const parts=s.trim().split(/\\s+/).filter(Boolean);
+ const chordPattern=/^[A-G](?:#|b)?(?:m|maj|min|dim|aug|sus|add)?(?:\d+)?(?:\/[A-G](?:#|b)?)?$/i;
+ const parts=s.trim().split(/\s+/).filter(Boolean);
  let count=0;while(count<parts.length&&chordPattern.test(parts[count]))count++;
  if(count>0)return {chords:parts.slice(0,count),text:parts.slice(count).join(' ').trim()};
- const inline=[...s.matchAll(/\\b[A-G](?:#|b)?(?:m|maj|min|dim|aug|sus|add)?\\d*(?:\\/[A-G](?:#|b)?)?\\b/g)].map(x=>x[0]);
- return {chords:inline,text:s.replace(/\\b[A-G](?:#|b)?(?:m|maj|min|dim|aug|sus|add)?\\d*(?:\\/[A-G](?:#|b)?)?\\b/g,'').trim()||s};
+ const inline=[...s.matchAll(/\b[A-G](?:#|b)?(?:m|maj|min|dim|aug|sus|add)?\d*(?:\/[A-G](?:#|b)?)?\b/g)].map(x=>x[0]);
+ return {chords:inline,text:s.replace(/\b[A-G](?:#|b)?(?:m|maj|min|dim|aug|sus|add)?\d*(?:\/[A-G](?:#|b)?)?\b/g,'').trim()||s};
 }
 function buildChordRows(rawLines){
  const parsed=[];
