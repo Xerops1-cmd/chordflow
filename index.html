@@ -79,14 +79,6 @@ button:hover{transform:translateY(-1px);filter:saturate(1.08)}
 <main class="grid">
 <section class="panel">
 <h2>Моя музыкальная библиотека</h2>
-<div class="song-search">
- <label class="fieldlabel" for="songSearch">Найти песню в интернете</label>
- <div class="row"><input id="songSearch" class="field" placeholder="Название песни или исполнитель" autocomplete="off"><button class="primary" id="searchSongs">⌕ Найти</button></div>
- <div class="note">Найди песню и выбери версию. ChordFlow попробует найти аудио с открытой лицензией и определить аккорды.</div>
- <div id="searchStatus" class="note" aria-live="polite"></div>
- <div id="searchResults" class="songlist"></div>
- <div id="openAudioResults" class="songlist"></div>
- <div id="chordResults" class="songlist"></div>
 </div>
 <div id="track" class="track" style="display:none"><div class="cover">♫</div><div class="trackname"><b id="filename">Моя песня</b><small id="filesize">Аудиофайл</small></div><button class="play" id="toggle" aria-label="Воспроизвести">▶</button></div>
 <audio id="audio" class="audio" controls style="display:none"></audio>
@@ -212,117 +204,6 @@ $('newSong').onclick=()=>{
 
 // Search catalogue metadata and fetch available lyrics only after a result is selected.
 function escHTML(value){return String(value||"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));}
-async function searchSongs(){
- const query=$("songSearch").value.trim();
- if(query.length<2){$("searchStatus").textContent="Введи хотя бы два символа.";return;}
- const button=$("searchSongs");button.disabled=true;$("searchStatus").textContent="Ищу варианты…";$("searchResults").innerHTML="";
- try{
-  const url="https://itunes.apple.com/search?"+new URLSearchParams({term:query,entity:"song",limit:"12"});
-  const response=await fetch(url);if(!response.ok)throw new Error("Каталог музыки временно недоступен.");
-  const data=await response.json();const tracks=data.results||[];
-  if(!tracks.length){$("searchStatus").textContent="Ничего не найдено. Попробуй другое написание или добавь исполнителя.";return;}
-  $("searchStatus").textContent="Нашла варианты. Выбери нужную запись:";
-  $("searchResults").innerHTML=tracks.map((t,i)=>{
-   return '<div class="songitem"><div class="cover">'+(t.artworkUrl60?'<img src="'+escHTML(t.artworkUrl60)+'" alt="" style="width:45px;height:45px;border-radius:10px">':'♫')+'</div><div class="songmeta"><b>'+escHTML(t.trackName)+'</b><small>'+escHTML(t.artistName)+(t.collectionName?' · '+escHTML(t.collectionName):'')+'</small></div><button class="secondary" data-track-index="'+i+'">Выбрать</button></div>';
-  }).join("");
-  $("searchResults").querySelectorAll("[data-track-index]").forEach(btn=>btn.addEventListener("click",()=>selectSong(tracks[Number(btn.dataset.trackIndex)])));
- }catch(error){$("searchStatus").textContent=error.message||"Не удалось выполнить поиск.";}
- finally{button.disabled=false;}
-}
-
-async function searchOpenAudio(track){
- const box=$("openAudioResults"),chordBox=$("chordResults");
- box.innerHTML='<div class="note">Ищу аудио с открытой лицензией…</div>';
- chordBox.innerHTML="";
- try{
-  const params=new URLSearchParams({title:track.trackName,artist:track.artistName});
-  const response=await fetch("/api/open-audio/search?"+params.toString());
-  const data=await response.json();
-  if(!response.ok)throw new Error(data.detail||"Поиск аудио временно недоступен.");
-  if(!data.results?.length){box.innerHTML='<div class="note">В открытом каталоге не нашлось подходящей записи. Попробуй другое написание.</div>';return;}
-  box.innerHTML='<div class="note">Найдены записи с заявленной открытой лицензией. Проверь лицензию на странице источника.</div>'+data.results.map((item,i)=>'<div class="songitem"><div class="songmeta"><b>'+escHTML(item.title)+'</b><small>'+escHTML(item.artist)+'</small><small><a href="'+escHTML(item.page_url)+'" target="_blank" rel="noopener noreferrer">Источник и лицензия ↗</a></small></div><button class="secondary" data-open-audio="'+i+'">Определить аккорды</button></div>').join("");
-  box.querySelectorAll("[data-open-audio]").forEach(button=>button.addEventListener("click",()=>analyzeOpenAudio(data.results[Number(button.dataset.openAudio)],button)));
- }catch(error){box.innerHTML='<div class="note">'+escHTML(error.message||"Не удалось найти аудио.")+'</div>';}
-}
-function formatAudioTime(seconds){
- const value=Math.max(0,Math.floor(Number(seconds)||0));
- return Math.floor(value/60)+":"+String(value%60).padStart(2,"0");
-}
-async function analyzeOpenAudio(item,button){
- const chordBox=$("chordResults");
- button.disabled=true;button.textContent="Анализирую…";
- chordBox.innerHTML='<div class="note">Загружаю запись и анализирую первые 90 секунд…</div>';
- try{
-  const response=await fetch("/api/open-audio/analyze",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({identifier:item.identifier,filename:item.filename})});
-  const data=await response.json();
-  if(!response.ok)throw new Error(data.detail||"Не удалось проанализировать аудио.");
-  $("audio").src=data.audio_url;$("audio").style.display="block";$("track").style.display="flex";
-  $("filename").textContent=data.title;$("filesize").textContent="Открытая запись · "+formatAudioTime(data.analyzed_seconds)+" проанализировано";
-  $("toggle").onclick=()=>{$("audio").paused?$("audio").play():$("audio").pause();};
-  $("audio").onplay=()=>{$("toggle").textContent="Ⅱ";};$("audio").onpause=()=>{$("toggle").textContent="▶";};
-  const rows=data.chords.map(part=>'<div class="songitem"><div class="songmeta"><b>'+escHTML(part.chord)+'</b><small>'+formatAudioTime(part.start)+' – '+formatAudioTime(part.end)+' · уверенность '+Math.round(part.confidence*100)+'%</small></div></div>').join("");
-  chordBox.innerHTML='<div class="note"><b>Предварительно найденные аккорды</b><br>'+escHTML(data.note)+'</div>'+rows+'<div class="note"><a href="'+escHTML(data.page_url)+'" target="_blank" rel="noopener noreferrer">Открыть источник и проверить лицензию ↗</a></div>';
-  $("analysisState").textContent="Аккорды определены";
-  $("analysisNote").textContent="Аккорды показаны по времени. Их пока нельзя автоматически привязать к строкам текста; проверь запись и при необходимости поправь разметку вручную.";
- }catch(error){chordBox.innerHTML='<div class="note">'+escHTML(error.message||"Ошибка анализа аудио.")+'</div>';}
- finally{button.disabled=false;button.textContent="Определить аккорды";}
-}
-
-async function selectSong(track){
- $("songTitle").value=track.trackName+" — "+track.artistName;
- $("analysisNote").textContent="Ищу текст в нескольких каталогах…";
- $("searchStatus").textContent="Сначала проверяю LRCLIB, затем резервный источник…";
- $("searchResults").querySelectorAll("button").forEach(b=>b.disabled=true);
- let foundLyrics="",sourceName="";
- try{
-  const params=new URLSearchParams({track_name:track.trackName,artist_name:track.artistName});
-  if(track.collectionName)params.set("album_name",track.collectionName);
-  if(track.trackTimeMillis)params.set("duration",String(Math.round(track.trackTimeMillis/1000)));
-  try{
-   const response=await fetch("https://lrclib.net/api/get?"+params.toString(),{headers:{"Lrclib-Client":"ChordFlow/1.0 (https://chordflow-a0w9.onrender.com)"}});
-   if(response.ok){
-    const record=await response.json();
-    foundLyrics=record.plainLyrics||(record.syncedLyrics||"").replace(/\[\d{2}:\d{2}(?:\.\d+)?\]/g,"").trim();
-    if(foundLyrics)sourceName="LRCLIB";
-   }
-  }catch(error){console.warn("LRCLIB lookup failed; trying fallback",error);}
-  if(!foundLyrics){
-   $("searchStatus").textContent="В LRCLIB нет совпадения. Проверяю второй каталог…";
-   try{
-    const artist=encodeURIComponent(track.artistName.trim());
-    const title=encodeURIComponent(track.trackName.trim());
-    const fallback=await fetch("https://api.lyrics.ovh/v1/"+artist+"/"+title);
-    if(fallback.ok){
-     const record=await fallback.json();
-     if(typeof record.lyrics==="string"&&record.lyrics.trim()){
-      foundLyrics=record.lyrics.trim();
-      sourceName="Lyrics.ovh";
-     }
-    }
-   }catch(error){console.warn("Lyrics.ovh lookup failed",error);}
-  }
-  if(foundLyrics){
-   $("lyricsInput").value=foundLyrics;
-   $("analysisNote").textContent="Текст найден через "+sourceName+" и добавлен в редактор. Проверь, что это нужная версия песни. Аккорды нужно добавить отдельно.";
-   $("analysisState").textContent="Текст найден";
-   $("searchStatus").textContent="Текст загружен. Источник: "+sourceName+".";
-  }else{
-   $("lyricsInput").value="";
-   $("analysisNote").textContent="Текст не нашёлся ни в LRCLIB, ни в резервном каталоге Lyrics.ovh. Можно вставить его вручную.";
-   $("searchStatus").textContent="В двух каталогах совпадение не найдено. Попробуй другое написание названия или исполнителя.";
-  }
-  $("analysisState").textContent=foundLyrics?"Текст найден":"Нужен ручной ввод";
-  $("applyLyrics").click();
- }catch(error){
-  $("analysisNote").textContent=error.message||"Не удалось получить текст.";
-  $("searchStatus").textContent="Песня выбрана; текст можно добавить вручную.";
- }finally{
-  $("searchResults").querySelectorAll("button").forEach(b=>b.disabled=false);
- }
- searchOpenAudio(track);
-}
-$("searchSongs").addEventListener("click",searchSongs);
-$("songSearch").addEventListener("keydown",event=>{if(event.key==="Enter")searchSongs();});
 $('demo').onclick=()=>$('lyricsInput').value='Em                 C\nПервая строка песни\nG                  D\nСледующая строка песни\nEm                 C\nТретья строка песни\nG                  D\nФинальная строка песни';
 function parseLine(s){
  const chordPattern=/^[A-G](?:#|b)?(?:m|maj|min|dim|aug|sus|add)?(?:\d+)?(?:\/[A-G](?:#|b)?)?$/i;
