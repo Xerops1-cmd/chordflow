@@ -186,25 +186,26 @@ function spokenMatch(transcript){
  const ignored=new Set(["это","как","что","там","тут","или","для","под","над","при","мне","тебе","его","ее","они","она","оно","мы","вы","все","ещё","уже","the","and","you"]);
  const heard=normalizeWords(transcript).split(" ").filter(w=>w.length>2&&!ignored.has(w)).slice(-8);
  if(!heard.length)return;
+ // Сопоставляем только текущую и следующие строки. Назад по песне не прыгаем.
  let best={index:-1,score:0,hits:0};
- for(let i=0;i<lines.length;i++){
+ const first=Math.max(0,active),last=Math.min(lines.length-1,active+2);
+ for(let i=first;i<=last;i++){
   const words=[...new Set(normalizeWords(lines[i].text).split(" ").filter(w=>w.length>2&&!ignored.has(w)))];
   if(!words.length)continue;
   const set=new Set(words),hits=heard.filter(w=>set.has(w)).length;
   const score=hits/Math.min(words.length,heard.length);
-  const adjusted=score+(i===active?0.015:0);
-  if(adjusted>best.score)best={index:i,score:adjusted,hits};
+  if(score>best.score)best={index:i,score,hits};
  }
- const confident=best.index>=0&&best.hits>=2&&best.score>=0.52;
+ const confident=best.index>=active&&best.hits>=2&&best.score>=0.52;
  if(confident){
   const now=Date.now();
-  if(best.index!==active&&now-lastSpeechAdvanceAt>850){
+  if(best.index>active&&now-lastSpeechAdvanceAt>850){
    active=best.index;activeChord=0;chordHistory=[];lastStableChord="";render();
    lastSpeechAdvanceAt=now;lastSpeechLine=best.index;
   }
   $("speechMatch").textContent="строка "+(best.index+1)+" из "+lines.length;
  }else{
-  $("speechMatch").textContent="пока не найдено";
+  $("speechMatch").textContent="ожидаю следующую строку";
  }
 }
 function startSpeechFollow(){
