@@ -270,40 +270,51 @@ async function analyzeOpenAudio(item,button){
 
 async function selectSong(track){
  $("songTitle").value=track.trackName+" — "+track.artistName;
- $("analysisNote").textContent="Ищу текст для выбранной версии…";
- $("searchStatus").textContent="Загружаю доступный текст…";
+ $("analysisNote").textContent="Ищу текст в нескольких каталогах…";
+ $("searchStatus").textContent="Сначала проверяю LRCLIB, затем резервный источник…";
  $("searchResults").querySelectorAll("button").forEach(b=>b.disabled=true);
+ let foundLyrics="",sourceName="";
  try{
   const params=new URLSearchParams({track_name:track.trackName,artist_name:track.artistName});
   if(track.collectionName)params.set("album_name",track.collectionName);
   if(track.trackTimeMillis)params.set("duration",String(Math.round(track.trackTimeMillis/1000)));
-  const response=await fetch("https://lrclib.net/api/get?"+params.toString(),{headers:{"Lrclib-Client":"ChordFlow/1.0 (https://chordflow-a0w9.onrender.com)"}});
-  if(response.ok){
-   const record=await response.json();
-   const lyrics=record.plainLyrics||(record.syncedLyrics||"").replace(/\[\d{2}:\d{2}(?:\.\d+)?\]/g,"").trim();
-   if(lyrics){
-    $("lyricsInput").value=lyrics;
-    $("analysisNote").textContent="Текст найден и добавлен. Источник: LRCLIB. Аккорды в этой записи не предоставляются — их можно добавить вручную в поле ниже.";
-    $("analysisState").textContent="Текст найден";
-    $("searchStatus").textContent="Песня добавлена в редактор. Проверь текст и дополни аккорды.";
-   }else{
-    $("lyricsInput").value="";
-    $("analysisNote").textContent="Для этой записи текст не найден. Его можно вставить вручную; аккорды также добавляются вручную.";
-    $("searchStatus").textContent="Песня выбрана, но текст для неё недоступен.";
+  try{
+   const response=await fetch("https://lrclib.net/api/get?"+params.toString(),{headers:{"Lrclib-Client":"ChordFlow/1.0 (https://chordflow-a0w9.onrender.com)"}});
+   if(response.ok){
+    const record=await response.json();
+    foundLyrics=record.plainLyrics||(record.syncedLyrics||"").replace(/\[\d{2}:\d{2}(?:\.\d+)?\]/g,"").trim();
+    if(foundLyrics)sourceName="LRCLIB";
    }
-  }else if(response.status===404){
-   $("lyricsInput").value="";
-   $("analysisNote").textContent="Песня выбрана, но текст не найден в каталоге. Вставь его вручную. Аккорды можно добавить в то же поле.";
-   $("searchStatus").textContent="Метаданные загружены; текст не найден.";
-  }else if(response.status===429){
-   throw new Error("Сервис текстов временно ограничил запросы. Подожди немного и попробуй снова.");
-  }else{
-   throw new Error("Не удалось получить текст. Попробуй позже или вставь его вручную.");
+  }catch(error){console.warn("LRCLIB lookup failed; trying fallback",error);}
+  if(!foundLyrics){
+   $("searchStatus").textContent="В LRCLIB нет совпадения. Проверяю второй каталог…";
+   try{
+    const artist=encodeURIComponent(track.artistName.trim());
+    const title=encodeURIComponent(track.trackName.trim());
+    const fallback=await fetch("https://api.lyrics.ovh/v1/"+artist+"/"+title);
+    if(fallback.ok){
+     const record=await fallback.json();
+     if(typeof record.lyrics==="string"&&record.lyrics.trim()){
+      foundLyrics=record.lyrics.trim();
+      sourceName="Lyrics.ovh";
+     }
+    }
+   }catch(error){console.warn("Lyrics.ovh lookup failed",error);}
   }
-  $("analysisState").textContent=$("lyricsInput").value?"Текст найден":"Нужен ручной ввод";
+  if(foundLyrics){
+   $("lyricsInput").value=foundLyrics;
+   $("analysisNote").textContent="Текст найден через "+sourceName+" и добавлен в редактор. Проверь, что это нужная версия песни. Аккорды нужно добавить отдельно.";
+   $("analysisState").textContent="Текст найден";
+   $("searchStatus").textContent="Текст загружен. Источник: "+sourceName+".";
+  }else{
+   $("lyricsInput").value="";
+   $("analysisNote").textContent="Текст не нашёлся ни в LRCLIB, ни в резервном каталоге Lyrics.ovh. Можно вставить его вручную.";
+   $("searchStatus").textContent="В двух каталогах совпадение не найдено. Попробуй другое написание названия или исполнителя.";
+  }
+  $("analysisState").textContent=foundLyrics?"Текст найден":"Нужен ручной ввод";
   $("applyLyrics").click();
  }catch(error){
-  $("analysisNote").textContent=error.message||"Ошибка получения текста.";
+  $("analysisNote").textContent=error.message||"Не удалось получить текст.";
   $("searchStatus").textContent="Песня выбрана; текст можно добавить вручную.";
  }finally{
   $("searchResults").querySelectorAll("button").forEach(b=>b.disabled=false);
