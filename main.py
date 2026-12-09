@@ -323,55 +323,6 @@ def _estimate_chords(wav_path: str):
     return merged[:100], round(max_samples / sample_rate, 1)
 
 
-@app.post("/api/analyze-chords-upload")
-async def analyze_chords_upload(request: Request):
-    """Analyze an audio file explicitly uploaded by the user; no external audio source is fetched."""
-    try:
-        form = await request.form()
-    except Exception as exc:
-        raise HTTPException(400, "Не удалось прочитать загруженный аудиофайл.") from exc
-    file = form.get("file")
-    if not isinstance(file, UploadFile):
-        raise HTTPException(400, "Выбери MP3, WAV, M4A, OGG или FLAC.")
-    filename = (file.filename or "audio.mp3").lower()
-    ext = Path(filename).suffix
-    if ext not in IA_AUDIO_EXTENSIONS:
-        raise HTTPException(415, "Поддерживаются MP3, WAV, M4A, OGG и FLAC.")
-    data = await file.read(IA_MAX_BYTES + 1)
-    if not data:
-        raise HTTPException(400, "Файл пустой.")
-    if len(data) > IA_MAX_BYTES:
-        raise HTTPException(413, "Файл больше 25 МБ. Выбери более короткую или сжатую запись.")
-    try:
-        with tempfile.TemporaryDirectory() as temp_dir:
-            source_path = os.path.join(temp_dir, "upload" + ext)
-            wav_path = os.path.join(temp_dir, "analysis.wav")
-            with open(source_path, "wb") as source_file:
-                source_file.write(data)
-            ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
-            completed = subprocess.run(
-                [ffmpeg, "-nostdin", "-y", "-i", source_path, "-t", "240", "-vn", "-ac", "1", "-ar", "22050", "-f", "wav", wav_path],
-                capture_output=True, text=True, timeout=120,
-            )
-            if completed.returncode != 0 or not os.path.exists(wav_path):
-                raise HTTPException(422, "Не удалось прочитать аудио. Проверь формат файла.")
-            chords, analyzed_seconds = _estimate_chords(wav_path)
-        if not chords:
-            raise HTTPException(422, "Не удалось выделить устойчивые аккорды. Попробуй другую запись.")
-        return {
-            "filename": Path(filename).name,
-            "analyzed_seconds": analyzed_seconds,
-            "chords": chords,
-            "note": "Это предварительная спектральная оценка аккордов, а не точная профессиональная транскрипция. Анализируются первые 4 минуты; результат может ошибаться на плотной аранжировке, вокале и ударных."
-        }
-    except HTTPException:
-        raise
-    except subprocess.TimeoutExpired as exc:
-        raise HTTPException(504, "Анализ занял слишком много времени. Попробуй более короткий файл.") from exc
-    except Exception as exc:
-        print("UPLOADED_AUDIO_CHORD_ANALYSIS_FAILED", type(exc).__name__)
-        raise HTTPException(502, "Не удалось обработать загруженное аудио.") from exc
-
 @app.post("/api/open-audio/analyze")
 async def analyze_open_audio(request: Request):
     try:
