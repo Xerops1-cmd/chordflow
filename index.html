@@ -82,7 +82,7 @@ button:hover{transform:translateY(-1px);filter:saturate(1.08)}
 <div class="song-search">
  <label class="fieldlabel" for="songSearch">Найти песню в интернете</label>
  <div class="row"><input id="songSearch" class="field" placeholder="Название песни или исполнитель" autocomplete="off"><button class="primary" id="searchSongs">⌕ Найти</button></div>
- <div class="note">Например: название + исполнитель. Выбери точную версию из результатов.</div>
+ <div class="note">Например: название + исполнитель. Выбери песню, а для готовых аккордов открой поиск AmDm рядом с ней.</div>
  <div id="searchStatus" class="note" aria-live="polite"></div>
  <div id="searchResults" class="songlist"></div>
 </div>
@@ -220,7 +220,11 @@ async function searchSongs(){
   const data=await response.json();const tracks=data.results||[];
   if(!tracks.length){$("searchStatus").textContent="Ничего не найдено. Попробуй другое написание или добавь исполнителя.";return;}
   $("searchStatus").textContent="Нашла варианты. Выбери нужную запись:";
-  $("searchResults").innerHTML=tracks.map((t,i)=>'<div class="songitem"><div class="cover">'+(t.artworkUrl60?'<img src="'+escHTML(t.artworkUrl60)+'" alt="" style="width:45px;height:45px;border-radius:10px">':'♫')+'</div><div class="songmeta"><b>'+escHTML(t.trackName)+'</b><small>'+escHTML(t.artistName)+(t.collectionName?' · '+escHTML(t.collectionName):'')+'</small></div><button class="secondary" data-track-index="'+i+'">Выбрать</button></div>').join("");
+  $("searchResults").innerHTML=tracks.map((t,i)=>{
+   const amdmQuery=encodeURIComponent('site:amdm.ru '+t.trackName+' '+t.artistName+' аккорды');
+   const amdmUrl='https://www.google.com/search?q='+amdmQuery;
+   return '<div class="songitem"><div class="cover">'+(t.artworkUrl60?'<img src="'+escHTML(t.artworkUrl60)+'" alt="" style="width:45px;height:45px;border-radius:10px">':'♫')+'</div><div class="songmeta"><b>'+escHTML(t.trackName)+'</b><small>'+escHTML(t.artistName)+(t.collectionName?' · '+escHTML(t.collectionName):'')+'</small><small><a href="'+amdmUrl+'" target="_blank" rel="noopener noreferrer" style="color:#bd6b9b">Найти аккорды на AmDm ↗</a></small></div><button class="secondary" data-track-index="'+i+'">Выбрать</button></div>';
+  }).join("");
   $("searchResults").querySelectorAll("[data-track-index]").forEach(btn=>btn.addEventListener("click",()=>selectSong(tracks[Number(btn.dataset.trackIndex)])));
  }catch(error){$("searchStatus").textContent=error.message||"Не удалось выполнить поиск.";}
  finally{button.disabled=false;}
