@@ -14,7 +14,6 @@ button,input,textarea{font:inherit}button{cursor:pointer;border:0;border-radius:
 .playerhead{display:flex;justify-content:space-between;align-items:center;gap:10px}.status{font-size:12px;color:var(--mint);display:flex;align-items:center;gap:7px}.dot{width:7px;height:7px;border-radius:50%;background:var(--mint);box-shadow:0 0 12px var(--mint)}.now{margin:17px 0 13px;padding:17px;border-radius:16px;background:linear-gradient(120deg,#1d3850,#1b2d45);display:flex;align-items:center;justify-content:space-between}.now small{color:var(--muted)}.chord{font-size:42px;font-weight:850;letter-spacing:-2px;color:var(--mint)}.lyrics{background:#0d1827;border:1px solid var(--line);border-radius:15px;padding:17px;min-height:180px;max-height:300px;overflow:auto;scroll-behavior:smooth}.lyrics .line{color:#8fa4bc;margin:11px 0;transition:.2s}.lyrics .active{color:var(--mint);font-size:19px;font-weight:750}.chordrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}.chipt{background:#20364d;border:1px solid #36516d;border-radius:10px;padding:7px 12px;font-weight:750}.chipt.active{background:#183f39;border-color:#4cae91;color:var(--mint)}
 .speechtext{min-height:44px;margin:9px 0;color:var(--text);font-size:15px;line-height:1.55;overflow-wrap:anywhere}.micdiag{margin-top:13px;padding:12px 13px;border:1px solid var(--line);border-radius:12px;background:#0d1827}.micdiaghead{display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:12px;color:var(--muted)}.meter{height:10px;border-radius:20px;background:#263951;overflow:hidden;margin:9px 0}.meter>span{display:block;width:0;height:100%;background:var(--mint);transition:width .12s}.micstats{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:12px}.micstats b{color:var(--text)}.library{margin-top:17px;padding-top:15px;border-top:1px solid var(--line)}.libraryhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:9px}.libraryhead h3{margin:0;font-size:16px}.songlist{display:grid;gap:8px}.songitem{display:flex;align-items:center;gap:9px;padding:10px;border:1px solid var(--line);border-radius:11px;background:#101d2e}.songmeta{flex:1;min-width:0}.songmeta b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.songmeta small{color:var(--muted);font-size:11px}.songactions{display:flex;gap:5px}.songactions button{padding:7px 9px;font-size:12px}.libraryempty{font-size:12px;color:var(--muted);padding:10px 0}.controls{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}.mic{background:#e5f4ff;color:#10243a}.mic.listening{background:#ffdfdf;color:#6b2020}.note{font-size:12px;color:var(--muted);margin-top:13px;line-height:1.5}.audio{width:100%;margin-top:14px;height:38px}.wide{grid-column:1/-1}.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.step{background:#101d2e;border:1px solid var(--line);border-radius:14px;padding:14px}.step b{display:block;margin:7px 0 3px}.step p{margin:0;color:var(--muted);font-size:13px}.step i{font-style:normal;color:var(--mint);font-size:19px}
 .row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.field{width:100%;background:#0d1827;color:var(--text);border:1px solid var(--line);border-radius:11px;padding:11px 12px;outline:none}.field:focus{border-color:var(--mint)}.fieldlabel{font-size:12px;color:var(--muted);display:block;margin:12px 0 6px}.textarea{min-height:110px;resize:vertical}.progress{height:6px;border-radius:9px;background:#263951;overflow:hidden;margin-top:10px}.progress>span{display:block;height:100%;width:0;background:var(--mint);transition:width .25s}.pill{font-size:11px;color:#c4d7ec;border:1px solid #405772;border-radius:30px;padding:4px 8px}.searchresult{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}.searchresult:last-child{border:0}.small{font-size:12px}.footer{color:#71869f;font-size:11px;margin-top:20px}
-.chord-sources{margin-top:14px;padding:13px;border:1px solid #efd6e5;border-radius:14px;background:#fff8fc}.sources-title{display:block;color:#805a83;font-size:13px;margin-bottom:9px}.source-links{display:flex;flex-wrap:wrap;gap:8px}.source-link{display:inline-flex;align-items:center;padding:8px 11px;border:1px solid #edcfe0;border-radius:11px;background:#fff;color:#9b5e8a;text-decoration:none;font-size:12px;font-weight:700}.source-link:hover{background:#ffedf6}
 @media(max-width:780px){.grid{grid-template-columns:1fr}.wide{grid-column:auto}.steps{grid-template-columns:1fr}.shell{padding:18px 13px 35px}.top{margin-bottom:27px}.hero h1{font-size:34px}}
 .authpanel{margin:0 0 22px;padding:17px 19px;background:linear-gradient(160deg,#142238,#101b2c);border:1px solid var(--line);border-radius:18px}.authgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.authactions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.authstatus{font-size:12px;color:var(--muted);margin-top:9px}.authpanel h2{font-size:16px;margin:0 0 8px}@media(max-width:600px){.authgrid{grid-template-columns:1fr}}
 /* Kawaii anime-inspired visual refresh */
@@ -86,7 +85,6 @@ button:hover{transform:translateY(-1px);filter:saturate(1.08)}
  <div class="note">Например: название + исполнитель. Выбери точную версию из результатов.</div>
  <div id="searchStatus" class="note" aria-live="polite"></div>
  <div id="searchResults" class="songlist"></div>
- <div id="chordSources" class="chord-sources" style="display:none"><b class="sources-title">Где посмотреть аккорды</b><div id="chordSourceLinks" class="source-links"></div><div class="note">Откроется поиск по выбранной песне на музыкальных сайтах. ChordFlow не копирует материалы с этих страниц автоматически: условия источников могут запрещать такое использование.</div></div>
 </div>
 <div id="track" class="track" style="display:none"><div class="cover">♫</div><div class="trackname"><b id="filename">Моя песня</b><small id="filesize">Аудиофайл</small></div><button class="play" id="toggle" aria-label="Воспроизвести">▶</button></div>
 <audio id="audio" class="audio" controls style="display:none"></audio>
@@ -95,7 +93,7 @@ button:hover{transform:translateY(-1px);filter:saturate(1.08)}
 <div class="note" id="analysisNote">Выбери песню в поиске. Если текст не найдётся, его можно вставить вручную.</div>
 <input id="file" type="file" hidden>
 <label class="fieldlabel" for="songTitle">Название песни</label><input id="songTitle" class="field" placeholder="Название выбранной песни">
-<label class="fieldlabel" for="lyricsInput">Текст и аккорды (если аккорды не найдены, добавь их вручную)</label>
+<label class="fieldlabel" for="lyricsInput">Текст и аккорды</label>
 <textarea id="lyricsInput" class="field textarea" placeholder="Em                 C&#10;Первая строка песни&#10;G                  D&#10;Следующая строка песни"></textarea>
 <div class="controls"><button class="secondary" id="applyLyrics">Загрузить разметку</button><button class="quiet" id="copyClean">Копировать без названий частей</button><button class="quiet" id="demo">Вставить пример</button></div>
 <div class="controls"><button class="primary" id="saveSong">♡ Сохранить в медиатеку</button><button class="quiet" id="newSong">＋ Новая песня</button></div>
@@ -227,25 +225,8 @@ async function searchSongs(){
  }catch(error){$("searchStatus").textContent=error.message||"Не удалось выполнить поиск.";}
  finally{button.disabled=false;}
 }
-function renderChordSources(track){
- const query='"'+track.trackName+'" "'+track.artistName+'" аккорды';
- const sources=[
-  ['AmDm','amdm.ru'],
-  ['Гитаризм','gitarizm.ru'],
-  ['Musicaccord','musicaccord.ru'],
-  ['Akordi','akordi.ru'],
-  ['Ultimate Guitar','ultimate-guitar.com']
- ];
- $('chordSourceLinks').innerHTML=sources.map(([name,domain])=>{
-  const q='site:'+domain+' '+query;
-  const href='https://www.google.com/search?q='+encodeURIComponent(q);
-  return '<a class="source-link" href="'+href+'" target="_blank" rel="noopener noreferrer">⌕ '+escHTML(name)+'</a>';
- }).join('');
- $('chordSources').style.display='block';
-}
 async function selectSong(track){
  $("songTitle").value=track.trackName+" — "+track.artistName;
- renderChordSources(track);
  $("analysisNote").textContent="Ищу текст для выбранной версии…";
  $("searchStatus").textContent="Загружаю доступный текст…";
  $("searchResults").querySelectorAll("button").forEach(b=>b.disabled=true);
