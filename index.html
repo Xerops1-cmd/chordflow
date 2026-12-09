@@ -87,6 +87,13 @@ button:hover{transform:translateY(-1px);filter:saturate(1.08)}
  <div id="searchResults" class="songlist"></div>
  <div id="openAudioResults" class="songlist"></div>
  <div id="chordResults" class="songlist"></div>
+ <div class="upload step" style="margin-top:12px;padding:14px;border:1px dashed #e6b8d2;border-radius:16px">
+  <b>♫ Определить аккорды по своей записи</b>
+  <p class="note">Загрузи оригинальный MP3/WAV/M4A/OGG/FLAC (до 25 МБ). ChordFlow проанализирует первые 4 минуты и покажет аккорды по времени.</p>
+  <input id="chordAudioFile" class="field" type="file" accept=".mp3,.wav,.m4a,.ogg,.flac,audio/*">
+  <button class="secondary" id="analyzeUploadedAudio" type="button" style="margin-top:8px">✦ Найти аккорды в аудио</button>
+  <div id="uploadedChordStatus" class="note" aria-live="polite"></div>
+ </div>
 </div>
 <div id="track" class="track" style="display:none"><div class="cover">♫</div><div class="trackname"><b id="filename">Моя песня</b><small id="filesize">Аудиофайл</small></div><button class="play" id="toggle" aria-label="Воспроизвести">▶</button></div>
 <audio id="audio" class="audio" controls style="display:none"></audio>
@@ -244,6 +251,46 @@ async function searchOpenAudio(track){
   box.querySelectorAll("[data-open-audio]").forEach(button=>button.addEventListener("click",()=>analyzeOpenAudio(data.results[Number(button.dataset.openAudio)],button)));
  }catch(error){box.innerHTML='<div class="note">'+escHTML(error.message||"Не удалось найти аудио.")+'</div>';}
 }
+let uploadedChordEvents=[];
+function showChordEvents(data, audioFile){
+ uploadedChordEvents=data.chords||[];
+ const chordBox=$("chordResults");
+ const rows=uploadedChordEvents.map(part=>'<div class="songitem"><div class="songmeta"><b>'+escHTML(part.chord)+'</b><small>'+formatAudioTime(part.start)+' – '+formatAudioTime(part.end)+' · оценка '+Math.round(part.confidence*100)+'%</small></div></div>').join("");
+ chordBox.innerHTML='<div class="note"><b>Найденные аккорды · '+escHTML(formatAudioTime(data.analyzed_seconds))+'</b><br>'+escHTML(data.note)+'</div>'+rows;
+ if(audioFile){
+  if(objectUrl)URL.revokeObjectURL(objectUrl);
+  objectUrl=URL.createObjectURL(audioFile);
+  $("audio").src=objectUrl;$("audio").style.display="block";$("track").style.display="flex";
+  $("filename").textContent=audioFile.name;$("filesize").textContent="Твоя запись · "+formatAudioTime(data.analyzed_seconds)+" проанализировано";
+  $("toggle").onclick=()=>{$("audio").paused?$("audio").play():$("audio").pause();};
+  $("audio").onplay=()=>{$("toggle").textContent="Ⅱ";};$("audio").onpause=()=>{$("toggle").textContent="▶";};
+  $("audio").ontimeupdate=()=>{
+   const t=$("audio").currentTime;
+   const current=uploadedChordEvents.find(x=>t>=x.start&&t<x.end);
+   if(current){$("currentChord").textContent=current.chord;$("chordHint").textContent="По аудио · "+formatAudioTime(t);}
+  };
+ }
+ $("analysisState").textContent="Аккорды определены";
+ $("analysisNote").textContent="Аккорды определены по загруженной записи и будут переключаться по времени при воспроизведении. Это приблизительная оценка; привязка аккордов к строкам текста пока не автоматическая.";
+}
+$("analyzeUploadedAudio").onclick=async()=>{
+ const input=$("chordAudioFile"),file=input.files&&input.files[0],button=$("analyzeUploadedAudio");
+ if(!file){$("uploadedChordStatus").textContent="Сначала выбери аудиофайл.";return;}
+ if(file.size>25*1024*1024){$("uploadedChordStatus").textContent="Файл больше 25 МБ. Выбери более короткую или сжатую запись.";return;}
+ const allowed=/\.(mp3|wav|m4a|ogg|flac)$/i.test(file.name);
+ if(!allowed){$("uploadedChordStatus").textContent="Формат не поддерживается. Нужен MP3, WAV, M4A, OGG или FLAC.";return;}
+ button.disabled=true;button.textContent="Анализирую…";
+ $("uploadedChordStatus").textContent="Загружаю аудио и определяю аккорды. Это может занять минуту…";
+ try{
+  const body=new FormData();body.append("file",file,file.name);
+  const response=await fetch("/api/analyze-chords-upload",{method:"POST",body});
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.detail||"Не удалось проанализировать аудио.");
+  showChordEvents(data,file);
+  $("uploadedChordStatus").textContent="Готово! Нажми воспроизведение — текущий аккорд будет меняться по временной отметке.";
+ }catch(error){$("uploadedChordStatus").textContent=error.message||"Ошибка анализа аудио.";}
+ finally{button.disabled=false;button.textContent="✦ Найти аккорды в аудио";}
+};
 function formatAudioTime(seconds){
  const value=Math.max(0,Math.floor(Number(seconds)||0));
  return Math.floor(value/60)+":"+String(value%60).padStart(2,"0");
