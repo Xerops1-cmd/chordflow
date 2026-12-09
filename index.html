@@ -42,7 +42,7 @@ button,input,textarea{font:inherit}button{cursor:pointer;border:0;border-radius:
 <div class="now"><div><small>Текущий аккорд</small><div class="chord" id="currentChord">Em</div><small id="chordHint">Ожидает разметку</small></div><div style="font-size:36px">🎸</div></div>
 <div class="lyrics" id="lyricsView"><small class="muted">ТЕКСТ ПЕСНИ</small><div class="line active">Добавь текст и аккорды, чтобы начать</div></div>
 <div class="chordrow" id="chordRow"><span class="chipt active">Em</span><span class="chipt">C</span><span class="chipt">G</span><span class="chipt">D</span></div>
-<div class="controls"><button class="mic" id="mic">🎙 Аккорды: микрофон</button><button class="secondary" id="speechFollow">🎤 Только голос: выкл.</button><button class="secondary" id="autoScroll">Автопрокрутка: Вкл.</button><button class="quiet" id="nextLine">Следующая строка ↓</button></div><div class="micdiag" id="speechDiag"><div class="micdiaghead"><span>Что распознаёт микрофон (текст)</span><b id="speechState">Не включено</b></div><div id="speechText" class="speechtext" aria-live="polite">Здесь будут появляться распознанные слова, пока ты поёшь.</div><div class="micstats"><span>Совпадение со строкой: <b id="speechMatch">—</b></span><span>Режим: <b>только голос</b></span></div></div><div class="note" id="speechNote">Можно петь без гитары: включи «Только голос». Микрофон аккордов для этого не нужен. Распознавание зависит от браузера и может ошибаться на фоне музыки.</div>
+<div class="controls"><button class="mic" id="mic">🎙 Аккорды: микрофон</button><button class="secondary" id="speechFollow">🎤 Только голос: выкл.</button><button class="secondary" id="autoScroll">Автопрокрутка: Вкл.</button><button class="quiet" id="nextLine">Следующая строка ↓</button></div><div class="micdiag" id="speechDiag"><div class="micdiaghead"><span>Отслеживание по голосу</span><b id="speechState">Проверяем микрофон…</b></div><div class="micstats"><span>Совпадение: <b id="speechMatch">—</b></span><span>Режим: <b>только голос</b></span></div></div><div class="note" id="speechNote">Можно петь без гитары: включи «Только голос». Микрофон аккордов для этого не нужен. Распознавание зависит от браузера и может ошибаться на фоне музыки.</div>
 <div class="micdiag"><div class="micdiaghead"><span>Уровень сигнала микрофона</span><b id="micSignal">Не включён</b></div><div class="meter"><span id="micMeter"></span></div><div class="micstats"><span>Громкость: <b id="micLevel">0%</b></span><span>Слышит: <b id="micCandidate">—</b></span></div></div><div class="note" id="micNote">Микрофон слушает входной звук только после твоего разрешения. Для распознавания высоты/аккордов подключи серверный анализатор; этот интерфейс не притворяется, что уже умеет их определять.</div>
 <div class="note">Подсказка: пока аудио играет, можно нажимать «Следующая строка» для проверки ручной синхронизации.</div>
 </section>
@@ -217,12 +217,12 @@ function startSpeechFollow(){
  }
  if(!lines.length){$("speechNote").textContent="Сначала вставь текст песни и нажми «Загрузить разметку».";return;}
  speechRecognition=new SpeechAPI();speechRecognition.lang="ru-RU";speechRecognition.continuous=true;speechRecognition.interimResults=true;speechRecognition.maxAlternatives=1;
- $("speechText").textContent="Слушаю…";$("speechMatch").textContent="—";
+ $("speechMatch").textContent="—";
  speechRecognition.onresult=e=>{
   let transcript="";
   for(let i=0;i<e.results.length;i++)transcript+=e.results[i][0].transcript+" ";
   transcript=transcript.trim();
-  if(transcript){$("speechText").textContent=transcript;spokenMatch(transcript);}
+  if(transcript)spokenMatch(transcript);
  };
  speechRecognition.onerror=e=>{
   $("speechState").textContent="Ошибка";
@@ -240,6 +240,25 @@ function startSpeechFollow(){
  }catch(e){speechActive=false;$("speechState").textContent="Не включено";$("speechNote").textContent="Не удалось запустить распознавание. Проверь доступ к микрофону.";}
 }
 $("speechFollow").onclick=startSpeechFollow;
+
+async function requestMicrophonePermissionOnEntry(){
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+  $("speechState").textContent="Недоступно";
+  $("speechNote").textContent="Браузер не поддерживает доступ к микрофону на этой странице. Открой сайт по HTTPS в актуальном браузере.";
+  return;
+ }
+ try{
+  const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+  stream.getTracks().forEach(track=>track.stop());
+  $("speechState").textContent="Микрофон разрешён";
+  $("speechNote").textContent="Доступ к микрофону разрешён. Чтобы начать перелистывание строк по вокалу, нажми «Только голос».";
+ }catch(error){
+  $("speechState").textContent="Нет разрешения";
+  $("speechNote").textContent="Разреши доступ к микрофону в настройках браузера. После этого нажми «Только голос».";
+ }
+}
+requestMicrophonePermissionOnEntry();
+
 function chordKey(value){
  const m=String(value||'').match(/^([A-G](?:#|b)?)(.*)$/i);if(!m)return '';
  const roots={'C':0,'B#':0,'C#':1,'DB':1,'D':2,'D#':3,'EB':3,'E':4,'FB':4,'E#':5,'F':5,'F#':6,'GB':6,'G':7,'G#':8,'AB':8,'A':9,'A#':10,'BB':10,'B':11,'CB':11};
