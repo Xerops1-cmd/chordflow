@@ -107,11 +107,7 @@ button:hover{transform:translateY(-1px);filter:saturate(1.08)}
 <div class="micdiag"><div class="micdiaghead"><span>Уровень сигнала микрофона</span><b id="micSignal">Не включён</b></div><div class="meter"><span id="micMeter"></span></div><div class="micstats"><span>Громкость: <b id="micLevel">0%</b></span><span>Слышит: <b id="micCandidate">—</b></span></div></div><div class="note" id="micNote">Микрофон слушает входной звук только после твоего разрешения. Для распознавания высоты/аккордов подключи серверный анализатор; этот интерфейс не притворяется, что уже умеет их определять.</div>
 <div class="note">Подсказка: пока аудио играет, можно нажимать «Следующая строка» для проверки ручной синхронизации.</div>
 </section>
-<section class="panel wide"><h2>Что будет подключено в production</h2><div class="steps">
-<div class="step"><i>01 · ♪</i><b>Распознавание аудио</b><p>Сервер отправляет аудио в speech-to-text, получает транскрипт и временные метки.</p></div>
-<div class="step"><i>02 · ♬</i><b>Поиск аккордов</b><p>Поиск совпадающих аккордовых схем и метаданных через разрешённые источники, с указанием источника.</p></div>
-<div class="step"><i>03 · 🎙</i><b>Следование за исполнением</b><p>Аудио-анализ оценивает аккорды и сопоставляет исполнение с последовательностью песни, чтобы вести подсветку.</p></div>
-</div><p class="footer">Приватность: исходный файл не загружается на сервер в этом демо. Не публикуй API-ключи в браузерном коде. Для коммерческого использования текстов и табулатур нужны соответствующие права или лицензии.</p></section>
+
 </main></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
