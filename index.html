@@ -87,13 +87,6 @@ button:hover{transform:translateY(-1px);filter:saturate(1.08)}
  <div id="searchResults" class="songlist"></div>
  <div id="openAudioResults" class="songlist"></div>
  <div id="chordResults" class="songlist"></div>
- <div class="upload step" style="margin-top:12px;padding:14px;border:1px dashed #e6b8d2;border-radius:16px">
-  <b>♫ Определить текст и аккорды по своей записи</b>
-  <p class="note">Загрузи свою песню или запись, на которую у тебя есть права (MP3/WAV/M4A/OGG/FLAC до 25 МБ). ChordFlow распознает вокал, найдёт предполагаемые аккорды в первых 4 минутах и соберёт разметку для режима исполнения. Распознавание текста использует настроенный API и может расходовать его баланс.</p>
-  <input id="chordAudioFile" class="field" type="file" accept=".mp3,.wav,.m4a,.ogg,.flac,audio/*">
-  <button class="secondary" id="analyzeUploadedAudio" type="button" style="margin-top:8px">✦ Найти текст + аккорды</button>
-  <div id="uploadedChordStatus" class="note" aria-live="polite"></div>
- </div>
 </div>
 <div id="track" class="track" style="display:none"><div class="cover">♫</div><div class="trackname"><b id="filename">Моя песня</b><small id="filesize">Аудиофайл</small></div><button class="play" id="toggle" aria-label="Воспроизвести">▶</button></div>
 <audio id="audio" class="audio" controls style="display:none"></audio>
@@ -251,109 +244,7 @@ async function searchOpenAudio(track){
   box.querySelectorAll("[data-open-audio]").forEach(button=>button.addEventListener("click",()=>analyzeOpenAudio(data.results[Number(button.dataset.openAudio)],button)));
  }catch(error){box.innerHTML='<div class="note">'+escHTML(error.message||"Не удалось найти аудио.")+'</div>';}
 }
-let uploadedChordEvents=[];
-let uploadedLyricRanges=[];
-function makeLyricsWithChords(transcript, chordData){
- let lyricLines=String(transcript||"").replace(/\r/g,"").split("\n").map(x=>x.trim()).filter(Boolean);
- if(lyricLines.length===1){
-  const sentences=lyricLines[0].split(/(?<=[.!?])\s+/).filter(Boolean);
-  if(sentences.length>1)lyricLines=sentences;
-  else{
-   const words=lyricLines[0].split(/\s+/);
-   if(words.length>10){lyricLines=[];for(let i=0;i<words.length;i+=8)lyricLines.push(words.slice(i,i+8).join(" "));}
-  }
- }
- if(!lyricLines.length)return {text:"",ranges:[]};
- const duration=Math.max(1,Number(chordData.analyzed_seconds)||240);
- const events=chordData.chords||[];
- const ranges=[];
- const output=[];
- lyricLines.forEach((line,index)=>{
-  const start=duration*index/lyricLines.length;
-  const end=duration*(index+1)/lyricLines.length;
-  const overlapping=events.filter(event=>Math.min(end,event.end)-Math.max(start,event.start)>0.12);
-  let names=[];
-  overlapping.sort((a,b)=>a.start-b.start).forEach(event=>{
-   if(names[names.length-1]!==event.chord)names.push(event.chord);
-  });
-  if(!names.length&&events.length){
-   const midpoint=(start+end)/2;
-   const nearest=events.reduce((best,event)=>Math.abs((event.start+event.end)/2-midpoint)<Math.abs((best.start+best.end)/2-midpoint)?event:best,events[0]);
-   names=[nearest.chord];
-  }
-  output.push((names.length?names.join("     ")+"\n":"")+line);
-  ranges.push({start,end});
- });
- return {text:output.join("\n"),ranges};
-}
-function showChordEvents(data, audioFile, transcriptText){
- uploadedChordEvents=data.chords||[];
- uploadedLyricRanges=[];
- const chordBox=$("chordResults");
- const rows=uploadedChordEvents.map(part=>'<div class="songitem"><div class="songmeta"><b>'+escHTML(part.chord)+'</b><small>'+formatAudioTime(part.start)+' – '+formatAudioTime(part.end)+' · оценка '+Math.round(part.confidence*100)+'%</small></div></div>').join("");
- chordBox.innerHTML='<div class="note"><b>Найденные аккорды · '+escHTML(formatAudioTime(data.analyzed_seconds))+'</b><br>'+escHTML(data.note)+'</div>'+rows;
- if(transcriptText){
-  const merged=makeLyricsWithChords(transcriptText,data);
-  uploadedLyricRanges=merged.ranges;
-  $("lyricsInput").value=merged.text||transcriptText;
-  $("applyLyrics").click();
- }
- if(audioFile){
-  if(objectUrl)URL.revokeObjectURL(objectUrl);
-  objectUrl=URL.createObjectURL(audioFile);
-  $("audio").src=objectUrl;$("audio").style.display="block";$("track").style.display="flex";
-  $("filename").textContent=audioFile.name;$("filesize").textContent="Твоя запись · "+formatAudioTime(data.analyzed_seconds)+" проанализировано";
-  $("toggle").onclick=()=>{$("audio").paused?$("audio").play():$("audio").pause();};
-  $("audio").onplay=()=>{$("toggle").textContent="Ⅱ";};$("audio").onpause=()=>{$("toggle").textContent="▶";};
-  $("audio").ontimeupdate=()=>{
-   const t=$("audio").currentTime;
-   const current=uploadedChordEvents.find(x=>t>=x.start&&t<x.end);
-   if(uploadedLyricRanges.length){
-    const lineIndex=uploadedLyricRanges.findIndex(x=>t>=x.start&&t<x.end);
-    if(lineIndex>=0&&lineIndex<lines.length&&lineIndex!==active){active=lineIndex;activeChord=0;render();}
-   }
-   if(current){$("currentChord").textContent=current.chord;$("chordHint").textContent="По аудио · "+formatAudioTime(t);}
-  };
- }
- $("analysisState").textContent=transcriptText?"Текст и аккорды готовы":"Аккорды определены";
- $("analysisNote").textContent=transcriptText
-  ?"Текст распознан и добавлен в окно «Текст и аккорды». Предполагаемые аккорды распределены по строкам приблизительно; при воспроизведении подсвечивается текущая строка и меняется текущий аккорд. Проверь разметку вручную."
-  :"Аккорды определены. Распознавание текста не удалось — можно повторить или вставить текст вручную.";
-}
-$("analyzeUploadedAudio").onclick=async()=>{
- const input=$("chordAudioFile"),file=input.files&&input.files[0],button=$("analyzeUploadedAudio");
- if(!file){$("uploadedChordStatus").textContent="Сначала выбери аудиофайл.";return;}
- if(file.size>25*1024*1024){$("uploadedChordStatus").textContent="Файл больше 25 МБ. Выбери более короткую или сжатую запись.";return;}
- const allowed=/\.(mp3|wav|m4a|ogg|flac)$/i.test(file.name);
- if(!allowed){$("uploadedChordStatus").textContent="Формат не поддерживается. Нужен MP3, WAV, M4A, OGG или FLAC.";return;}
- button.disabled=true;button.textContent="Распознаю текст и аккорды…";
- $("uploadedChordStatus").textContent="Загружаю запись: одновременно распознаю вокал и анализирую аккорды. Это может занять несколько минут…";
- const makeBody=()=>{const body=new FormData();body.append("file",file,file.name);return body;};
- try{
-  const results=await Promise.allSettled([
-   fetch("/api/analyze-chords-upload",{method:"POST",body:makeBody()}).then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.detail||"Не удалось определить аккорды.");return data;}),
-   fetch("/api/analyze",{method:"POST",body:makeBody()}).then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.detail||"Не удалось распознать текст.");return data;})
-  ]);
-  const chordResult=results[0],lyricsResult=results[1];
-  if(chordResult.status==="rejected"&&lyricsResult.status==="rejected")throw new Error("Не удалось выполнить оба анализа. Аккорды: "+(chordResult.reason.message||"ошибка")+" Текст: "+(lyricsResult.reason.message||"ошибка"));
-  const chordData=chordResult.status==="fulfilled"?chordResult.value:null;
-  const transcript=lyricsResult.status==="fulfilled"?(lyricsResult.value.text||"").trim():"";
-  if(chordData)showChordEvents(chordData,file,transcript);
-  else{
-   $("lyricsInput").value=transcript;
-   $("applyLyrics").click();
-   $("analysisState").textContent="Текст распознан";
-   $("analysisNote").textContent="Текст добавлен в редактор, но аккорды определить не удалось.";
-   if(objectUrl)URL.revokeObjectURL(objectUrl);
-   objectUrl=URL.createObjectURL(file);$("audio").src=objectUrl;$("audio").style.display="block";$("track").style.display="flex";$("filename").textContent=file.name;$("filesize").textContent="Твоя запись";
-  }
-  const errors=[];
-  if(chordResult.status==="rejected")errors.push("Аккорды: "+(chordResult.reason.message||"ошибка"));
-  if(lyricsResult.status==="rejected")errors.push("Текст: "+(lyricsResult.reason.message||"ошибка"));
-  $("uploadedChordStatus").textContent=errors.length?"Часть анализа завершилась с ошибкой. "+errors.join(" ")+" Результат успешной части сохранён.":"Готово! Текст и предполагаемые аккорды добавлены в разметку. Нажми воспроизведение.";
- }catch(error){$("uploadedChordStatus").textContent=error.message||"Ошибка анализа аудио.";}
- finally{button.disabled=false;button.textContent="✦ Найти текст + аккорды";}
-};function formatAudioTime(seconds){
+function formatAudioTime(seconds){
  const value=Math.max(0,Math.floor(Number(seconds)||0));
  return Math.floor(value/60)+":"+String(value%60).padStart(2,"0");
 }
