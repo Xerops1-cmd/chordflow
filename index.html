@@ -93,6 +93,9 @@ button:hover{transform:translateY(-1px);filter:saturate(1.08)}
 <div class="note" id="analysisNote">Выбери песню в поиске. Если текст не найдётся, его можно вставить вручную.</div>
 <input id="file" type="file" hidden>
 <label class="fieldlabel" for="songTitle">Название песни</label><input id="songTitle" class="field" placeholder="Название выбранной песни">
+<label class="fieldlabel" for="documentImport">Импорт из файла</label>
+<div class="row"><input id="documentImport" class="field" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" style="flex:1;min-width:190px"><button type="button" class="secondary" id="importDocument">Импортировать PDF / Word</button></div>
+<div class="note" id="documentImportStatus">Выбери PDF или DOCX. Текст и аккорды появятся в поле ниже; затем нажми «Загрузить разметку».</div>
 <label class="fieldlabel" for="lyricsInput">Текст и аккорды</label>
 <div class="textarea-wrap"><textarea id="lyricsInput" class="field textarea" placeholder="Em                 C&#10;Первая строка песни&#10;G                  D&#10;Следующая строка песни"></textarea><button type="button" class="clear-text-btn" id="clearLyrics" aria-label="Удалить весь текст и аккорды">Очистить всё ×</button></div>
 <div class="controls"><button class="secondary" id="applyLyrics">Загрузить разметку</button><button class="quiet" id="copyClean">Копировать без названий частей</button><button class="quiet" id="demo">Вставить пример</button></div>
@@ -218,6 +221,26 @@ $('openSource').onclick=()=>{
  $('analysisNote').textContent='Пробую открыть источник внутри ChordFlow. Если сайт запрещает встраивание, открой его в отдельной вкладке.';
 };
 $('sourceUrl').addEventListener('keydown',e=>{if(e.key==='Enter')$('openSource').click();});
+$('importDocument').onclick=async()=>{
+ const input=$('documentImport'),file=input.files&&input.files[0],button=$('importDocument');
+ if(!file){$('documentImportStatus').textContent='Сначала выбери PDF- или Word-файл.';return;}
+ const ext=(file.name.split('.').pop()||'').toLowerCase();
+ if(!['pdf','docx'].includes(ext)){$('documentImportStatus').textContent='Поддерживаются только PDF и DOCX.';return;}
+ if(file.size>15*1024*1024){$('documentImportStatus').textContent='Файл больше 15 МБ. Выбери документ поменьше.';return;}
+ button.disabled=true;button.textContent='Читаю документ…';
+ $('documentImportStatus').textContent='Извлекаю текст и аккорды из файла…';
+ try{
+  const body=new FormData();body.append('file',file,file.name);
+  const response=await fetch('/api/import-document',{method:'POST',body});
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.detail||'Не удалось прочитать документ.');
+  $('lyricsInput').value=data.text||'';
+  $('documentImportStatus').textContent='Импортировано '+(data.characters||data.text.length)+' символов из «'+file.name+'». Проверь форматирование и нажми «Загрузить разметку».';
+  $('analysisNote').textContent=data.note||'Документ импортирован.';
+  $('lyricsInput').focus();
+ }catch(error){$('documentImportStatus').textContent=error.message||'Ошибка импорта документа.';}
+ finally{button.disabled=false;button.textContent='Импортировать PDF / Word';}
+};
 $('demo').onclick=()=>$('lyricsInput').value='Em                 C\nПервая строка песни\nG                  D\nСледующая строка песни\nEm                 C\nТретья строка песни\nG                  D\nФинальная строка песни';
 function parseLine(s){
  const chordPattern=/^[A-G](?:#|b)?(?:m|maj|min|dim|aug|sus|add)?(?:\d+)?(?:\/[A-G](?:#|b)?)?$/i;
