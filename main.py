@@ -17,8 +17,10 @@ import imageio_ffmpeg
 from fastapi import FastAPI, HTTPException, Request
 from starlette.datastructures import UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from openai import OpenAI, AuthenticationError, PermissionDeniedError, RateLimitError
+from docx import Document
+from pypdf import PdfReader
 
 app = FastAPI(title="ChordFlow API")
 app.add_middleware(
@@ -204,6 +206,69 @@ def _select_ia_audio_file(files: list):
         return None
     candidates.sort(key=lambda row: (row[0], row[1]))
     return candidates[0][2]
+
+
+
+MAX_DOCUMENT_BYTES = 15 * 1024 * 1024
+
+@app.post("/api/import-document")
+async def import_document(request: Request):
+    """Extract editable text (including chord lines) from PDF or DOCX files."""
+    try:
+        form = await request.form()
+    except Exception as exc:
+        raise HTTPException(400, "Не удалось прочитать загруженный документ.") from exc
+
+    file = form.get("file")
+    if not isinstance(file, UploadFile):
+        raise HTTPException(400, "Выбери PDF- или Word-файл.")
+
+    filename = (file.filename or "").lower()
+    ext = Path(filename).suffix
+    if ext not in {".pdf", ".docx"}:
+        raise HTTPException(415, "Поддерживаются только PDF и Word (.docx).")
+    data = await file.read(MAX_DOCUMENT_BYTES + 1)
+    if not data:
+        raise HTTPException(400, "Файл пустой.")
+    if len(data) > MAX_DOCUMENT_BYTES:
+        raise HTTPException(413, "Документ больше 15 МБ.")
+
+    try:
+        import io
+        if ext == ".docx":
+            document = Document(io.BytesIO(data))
+            chunks = []
+            for paragraph in document.paragraphs:
+                if paragraph.text.strip():
+                    chunks.append(paragraph.text.rstrip())
+            for table in document.tables:
+                for row in table.rows:
+                    cells = [cell.text.replace("\\n", " / ").strip() for cell in row.cells]
+                    line = "    ".join(cell for cell in cells if cell)
+                    if line:
+                        chunks.append(line)
+            extracted = "\\n".join(chunks).strip()
+        else:
+            reader = PdfReader(io.BytesIO(data), strict=False)
+            pages = []
+            for page in reader.pages:
+                try:
+                    page_text = page.extract_text(extraction_mode="layout") or ""
+                except TypeError:
+                    page_text = page.extract_text() or ""
+                if page_text.strip():
+                    pages.append(page_text.strip())
+            extracted = "\\n\\n".join(pages).strip()
+    except Exception as exc:
+        print("DOCUMENT_IMPORT_FAILED", type(exc).__name__)
+        raise HTTPException(422, "Не удалось прочитать документ. Проверь, что файл не повреждён и не защищён паролем.") from exc
+
+    if not extracted:
+        raise HTTPException(422, "В документе не найден текст. Если это скан или фотография страниц, понадобится OCR.")
+    if len(extracted) > 200000:
+        extracted = extracted[:200000]
+    return {"text": extracted, "filename": file.filename, "characters": len(extracted),
+            "note": "Текст извлечён. Проверь переносы строк и расположение аккордов перед загрузкой разметки."}
 
 # Serve only the intended public assets from the repository root.
 # Do not mount the whole project directory: that could expose Python source and config files.
