@@ -243,11 +243,11 @@ async def import_document(request: Request):
                     chunks.append(paragraph.text.rstrip())
             for table in document.tables:
                 for row in table.rows:
-                    cells = [cell.text.replace("\\n", " / ").strip() for cell in row.cells]
+                    cells = [cell.text.replace("\n", " / ").strip() for cell in row.cells]
                     line = "    ".join(cell for cell in cells if cell)
                     if line:
                         chunks.append(line)
-            extracted = "\\n".join(chunks).strip()
+            extracted = "\n".join(chunks).strip()
         else:
             reader = PdfReader(io.BytesIO(data), strict=False)
             pages = []
@@ -258,7 +258,7 @@ async def import_document(request: Request):
                     page_text = page.extract_text() or ""
                 if page_text.strip():
                     pages.append(page_text.strip())
-            extracted = "\\n\\n".join(pages).strip()
+            extracted = "\n\n".join(pages).strip()
     except Exception as exc:
         print("DOCUMENT_IMPORT_FAILED", type(exc).__name__)
         raise HTTPException(422, "Не удалось прочитать документ. Проверь, что файл не повреждён и не защищён паролем.") from exc
